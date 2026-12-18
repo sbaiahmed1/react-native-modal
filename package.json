@@ -42,8 +42,16 @@
   },
   "keywords": [
     "react-native",
+    "react",
+    "modal",
+    "bottom-sheet",
+    "backdrop",
+    "animated",
+    "swipe",
     "ios",
-    "android"
+    "android",
+    "web",
+    "expo"
   ],
   "repository": {
     "type": "git",
@@ -68,6 +76,7 @@
     "@react-native/eslint-config": "0.88.2",
     "@react-native/jest-preset": "0.88.2",
     "@release-it/conventional-changelog": "^12.0.2",
+    "@testing-library/react-native": "^14.1.1",
     "@types/react": "^19.2.0",
     "commitlint": "^21.2.4",
     "del-cli": "^8.0.1",
@@ -82,12 +91,13 @@
     "react-native": "0.88.2",
     "react-native-builder-bob": "^0.44.1",
     "release-it": "^21.1.1",
+    "test-renderer": "^1.3.3",
     "turbo": "^2.11.10",
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "react": "*",
-    "react-native": "*"
+    "react": ">=18.0.0",
+    "react-native": ">=0.74.0"
   },
   "workspaces": [
     "example"
@@ -171,5 +181,6 @@
       "eslint"
     ],
     "version": "0.64.0"
-  }
+  },
+  "sideEffects": false
 }

@@ -1,26 +1,368 @@
-# @sbaiahmed/react-native-modal
+<p align="center">
+  <img src="docs/assets/banner.png" alt="react-native-modal, an animated modal for React Native" width="100%" />
+</p>
 
-An enhanced, animated, customizable Modal for React Native. (Remastered)
+<h1 align="center">React Native modal</h1>
+
+<p align="center">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2f5bea" /></a>
+  <img alt="Platforms: iOS, Android and web" src="https://img.shields.io/badge/platforms-iOS%20%7C%20Android%20%7C%20web-2f5bea" />
+  <img alt="No runtime dependencies" src="https://img.shields.io/badge/dependencies-0-2f5bea" />
+  <img alt="Written in TypeScript" src="https://img.shields.io/badge/types-TypeScript-2f5bea" />
+  <img alt="Works in Expo Go" src="https://img.shields.io/badge/Expo%20Go-ready-2f5bea" />
+</p>
+
+<p align="center">
+  <a href="#installation">Installation</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#recipes">Recipes</a> ·
+  <a href="#animations">Animations</a> ·
+  <a href="#props">Props</a> ·
+  <a href="#migrating-from-react-native-modal">Migrating</a>
+</p>
+
+`@sbaiahmed/react-native-modal` is an animated modal for React Native, with
+62 animations, swipe to close and keyboard avoidance. It is a maintained
+rewrite of
+[`react-native-modal`](https://github.com/react-native-modal/react-native-modal)
+that keeps the same props.
+
+<p align="center">
+  <a href="docs/assets/promo.mp4">
+    <img src="docs/assets/promo.gif" alt="A short film of the modal playing its animations on iOS and Android" width="100%" />
+  </a>
+</p>
+
+<p align="center"><sub>Open the film in <a href="docs/assets/promo.mp4">full quality</a>.</sub></p>
+
+## Features
+
+| Feature                | Description                                                        |
+| ---------------------- | ------------------------------------------------------------------ |
+| **62 animations**      | Slides, fades, zooms, bounces, flips and more, all by name.        |
+| **Your own keyframes** | Animate any style property, with 29 named easings.                 |
+| **Interruptible**      | A modal that hides while it slides in reverses from where it is.   |
+| **Swipe to close**     | Swipe in any direction, with a scrollable sheet when you need one. |
+| **Keyboard avoidance** | The content moves out of the way of the keyboard.                  |
+| **Smooth under load**  | Animations run on the native driver, away from your JavaScript.    |
+| **No dependencies**    | Everything is built on the `Animated` API of React Native.         |
+| **Drop-in**            | The props of `react-native-modal` work as they are.                |
+
+## Requirements
+
+- React Native 0.74 or later. The library is tested on React Native 0.88.
+- iOS, Android and web.
+- No native code: it works in Expo Go.
 
 ## Installation
-
 
 ```sh
 npm install @sbaiahmed/react-native-modal
 ```
 
+## Quick start
 
-## Usage
+Show a modal, and close it from the backdrop or the Android back button:
 
+```tsx
+import { useState } from 'react';
+import { Button, Text, View } from 'react-native';
+import Modal from '@sbaiahmed/react-native-modal';
 
-```js
-import { multiply } from '@sbaiahmed/react-native-modal';
+export function Example() {
+  const [isVisible, setVisible] = useState(false);
+  const close = () => setVisible(false);
 
-// ...
-
-const result = multiply(3, 7);
+  return (
+    <View>
+      <Button title="Show" onPress={() => setVisible(true)} />
+      <Modal
+        isVisible={isVisible}
+        onBackdropPress={close}
+        onBackButtonPress={close}
+      >
+        <View
+          style={{ backgroundColor: 'white', borderRadius: 16, padding: 20 }}
+        >
+          <Text>Hello</Text>
+        </View>
+      </Modal>
+    </View>
+  );
+}
 ```
 
+The [example app](example/src) shows every feature, and has a playground to
+try each animation. Run it with `yarn example start`.
+
+## Recipes
+
+### Bottom sheet
+
+Put the content at the bottom, and close on a swipe down:
+
+```tsx
+<Modal
+  isVisible={isVisible}
+  style={{ justifyContent: 'flex-end', margin: 0 }}
+  swipeDirection="down"
+  onSwipeComplete={close}
+>
+  {/* content */}
+</Modal>
+```
+
+### Scrollable sheet
+
+Tell the modal where the list is scrolled, so that it knows when to scroll
+and when to close:
+
+```tsx
+const scrollView = useRef<ScrollView>(null);
+const [scrollOffset, setScrollOffset] = useState(0);
+
+<Modal
+  isVisible={isVisible}
+  style={{ justifyContent: 'flex-end', margin: 0 }}
+  swipeDirection="down"
+  onSwipeComplete={close}
+  propagateSwipe
+  scrollTo={(position) => scrollView.current?.scrollTo(position)}
+  scrollOffset={scrollOffset}
+  scrollOffsetMax={400}
+>
+  <ScrollView
+    ref={scrollView}
+    scrollEventThrottle={16}
+    onScroll={(event) => setScrollOffset(event.nativeEvent.contentOffset.y)}
+  >
+    {/* items */}
+  </ScrollView>
+</Modal>;
+```
+
+A swipe that starts on the list scrolls the list. To close the modal, swipe
+from outside the list, on a handle for example.
+
+### Another animation
+
+Pass the name of an animation for each direction:
+
+```tsx
+<Modal
+  isVisible={isVisible}
+  animationIn="bounceInUp"
+  animationOut="zoomOutDown"
+  animationInTiming={600}
+  animationOutTiming={400}
+>
+  {/* content */}
+</Modal>
+```
+
+### Text input
+
+Move the content above the keyboard:
+
+```tsx
+<Modal isVisible={isVisible} avoidKeyboard>
+  <TextInput placeholder="Type here" />
+</Modal>
+```
+
+### Without a native modal
+
+Render the modal in place, inside its parent, instead of above the whole app:
+
+```tsx
+<Modal isVisible={isVisible} coverScreen={false}>
+  {/* content */}
+</Modal>
+```
+
+## Animations
+
+The 62 animation names are the ones of `react-native-animatable`, with the
+same motion:
+
+| Group     | Names                                                                                           |
+| --------- | ----------------------------------------------------------------------------------------------- |
+| Slide     | `slideIn` and `slideOut`, followed by `Up`, `Down`, `Left` or `Right`                           |
+| Fade      | `fadeIn`, `fadeOut`, and both with `Up`, `Down`, `Left`, `Right` or the `Big` form              |
+| Zoom      | `zoomIn`, `zoomOut`, and both with `Up`, `Down`, `Left` or `Right`                              |
+| Bounce    | `bounceIn`, `bounceOut`, and both with `Up`, `Down`, `Left` or `Right`                          |
+| Flip      | `flipInX`, `flipInY`, `flipOutX`, `flipOutY`                                                    |
+| Speed     | `lightSpeedIn`, `lightSpeedOut`                                                                 |
+| Attention | `bounce`, `flash`, `jello`, `pulse`, `rotate`, `rubberBand`, `shake`, `swing`, `tada`, `wobble` |
+
+`fadeInUpBig` is an example of the `Big` form. The slides move the content by
+the size of the window. `ANIMATION_NAMES` is the list of names.
+
+### Custom animations
+
+A custom animation is an object of keyframes. Use `from` and `to`, and any
+number between `0` and `1` for the frames in between:
+
+```tsx
+<Modal
+  isVisible={isVisible}
+  animationIn={{
+    easing: 'ease-out-back',
+    from: { opacity: 0, scale: 0.6, rotate: '-20deg' },
+    0.7: { scale: 1.05 },
+    to: { opacity: 1, scale: 1, rotate: '0deg' },
+  }}
+  animationOut={{ from: { opacity: 1 }, to: { opacity: 0 } }}
+>
+  {/* content */}
+</Modal>
+```
+
+- **Keyframes** take any style property. Write a transform as a plain key,
+  such as `translateY: 100`, or in a `transform` array. A property keeps the
+  value of its first keyframe before it, and of its last keyframe after it.
+- **`easing`** is a function or one of the 29 names of `EasingName`, such as
+  `'linear'`, `'ease-in-out'` or `'ease-out-back'`. The default is `'ease'`.
+- **`style`** is a style that applies, without animating, while the animation
+  is in use.
+
+### Smooth animations
+
+Opacity, transforms, colors, border radii and shadows animate on the native
+driver. They stay smooth while your JavaScript is busy.
+
+An animation that changes another property, such as `height`, runs on the
+JS thread instead, and can stutter while the app is busy. The backdrop still
+fades on the native driver.
+
+On a mid-range Android phone, with the JS thread blocked 60% of the time,
+the default slide drew every frame on the native driver, and about 77% of
+them with `useNativeDriver={false}`. The measure is the number of frames
+drawn over ten open and close cycles, read with `dumpsys gfxinfo`, in Expo Go
+with a production bundle.
+
+## Props
+
+Only `isVisible` and `children` are required.
+
+### Content
+
+| Name                          | Type        | Default     | Description                                                                                                     |
+| ----------------------------- | ----------- | ----------- | --------------------------------------------------------------------------------------------------------------- |
+| `isVisible`                   | `boolean`   | required    | Shows the modal when `true`, and hides it when `false`.                                                         |
+| `children`                    | `ReactNode` | required    | Sets the content of the modal.                                                                                  |
+| `style`                       | `ViewStyle` |             | Styles the content container, which fills the screen, centers its children and has a margin of 5% of the width. |
+| `coverScreen`                 | `boolean`   | `true`      | Renders the modal above the whole app. With `false`, the modal renders in place and fills its parent.           |
+| `avoidKeyboard`               | `boolean`   | `false`     | Moves the content out of the way of the keyboard.                                                               |
+| `testID`                      | `string`    |             | Sets the test ID of the modal.                                                                                  |
+| `deviceWidth`, `deviceHeight` | `number`    | window size | Override the size used for the margin and for the distance of the slides.                                       |
+
+### Animation
+
+| Name                         | Type           | Default                                     | Description                                                                                                                         |
+| ---------------------------- | -------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `animationIn`                | name or object | `'slideInUp'`                               | Sets the animation that shows the content.                                                                                          |
+| `animationInTiming`          | `number`       | `300`                                       | Sets the duration of `animationIn`, in milliseconds.                                                                                |
+| `animationOut`               | name or object | `'slideOutDown'`                            | Sets the animation that hides the content.                                                                                          |
+| `animationOutTiming`         | `number`       | `300`                                       | Sets the duration of `animationOut`, in milliseconds.                                                                               |
+| `useNativeDriver`            | `boolean`      | see [Smooth animations](#smooth-animations) | Runs the animations of the content on the native driver. With `true`, the modal skips any property the native driver can't animate. |
+| `useNativeDriverForBackdrop` | `boolean`      | `true`, `false` on web                      | Fades the backdrop on the native driver.                                                                                            |
+
+### Backdrop
+
+| Name                          | Type         | Default   | Description                                                                                              |
+| ----------------------------- | ------------ | --------- | -------------------------------------------------------------------------------------------------------- |
+| `hasBackdrop`                 | `boolean`    | `true`    | Shows a backdrop behind the content.                                                                     |
+| `backdropColor`               | `ColorValue` | `'black'` | Sets the color of the backdrop.                                                                          |
+| `backdropOpacity`             | `number`     | `0.7`     | Sets the opacity of the backdrop once the modal is shown.                                                |
+| `backdropTransitionInTiming`  | `number`     | `300`     | Sets the duration of the fade in of the backdrop, in milliseconds.                                       |
+| `backdropTransitionOutTiming` | `number`     | `300`     | Sets the duration of the fade out of the backdrop, in milliseconds.                                      |
+| `customBackdrop`              | `ReactNode`  |           | Replaces the backdrop with your element, which fades to `backdropOpacity` and handles its own presses.   |
+| `backdropAccessibilityLabel`  | `string`     |           | Makes the backdrop a button that screen readers announce with this label, when `onBackdropPress` is set. |
+| `backdropTestID`              | `string`     |           | Sets the test ID of the backdrop.                                                                        |
+
+### Events
+
+| Name                | Type         | Default | Description                                                                          |
+| ------------------- | ------------ | ------- | ------------------------------------------------------------------------------------ |
+| `onModalWillShow`   | `() => void` |         | Called when the modal starts to show.                                                |
+| `onModalShow`       | `() => void` |         | Called when the modal is fully shown.                                                |
+| `onModalWillHide`   | `() => void` |         | Called when the modal starts to hide.                                                |
+| `onModalHide`       | `() => void` |         | Called when the modal is fully hidden, or removed from the screen while it is shown. |
+| `onBackdropPress`   | `() => void` |         | Called when the backdrop is pressed.                                                 |
+| `onBackButtonPress` | `() => void` |         | Called when the Android back button is pressed.                                      |
+
+### Swipe and scroll
+
+| Name                    | Type                                           | Default | Description                                                                                          |
+| ----------------------- | ---------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `swipeDirection`        | direction or array                             |         | Sets where the modal can be swiped: `'up'`, `'down'`, `'left'`, `'right'`, or several of them.       |
+| `swipeThreshold`        | `number`                                       | `100`   | Sets the distance, in points, after which a swipe completes.                                         |
+| `panResponderThreshold` | `number`                                       | `4`     | Sets the distance, in points, before a touch becomes a swipe.                                        |
+| `onSwipeStart`          | `(gestureState) => void`                       |         | Called when a swipe starts.                                                                          |
+| `onSwipeMove`           | `(percentageShown, gestureState) => void`      |         | Called on each move of a swipe.                                                                      |
+| `onSwipeComplete`       | `({ swipingDirection }, gestureState) => void` |         | Called when a swipe passes `swipeThreshold`. Hide the modal here, or the content goes back in place. |
+| `onSwipeCancel`         | `(gestureState) => void`                       |         | Called when a swipe ends before `swipeThreshold`.                                                    |
+| `propagateSwipe`        | `boolean` or function                          | `false` | Passes touches on to the children, for example a `ScrollView`.                                       |
+| `scrollTo`              | `({ x?, y?, animated }) => void`               |         | Called to scroll the content of a scrollable modal.                                                  |
+| `scrollOffset`          | `number`                                       | `0`     | Tells the modal how far the content is scrolled. Over `0`, a swipe scrolls instead of closing.       |
+| `scrollOffsetMax`       | `number`                                       | `0`     | Sets the offset after which scrolling resists.                                                       |
+| `scrollHorizontal`      | `boolean`                                      | `false` | Tells the modal that the content scrolls horizontally.                                               |
+
+### Android system bars
+
+| Name                       | Type      | Default | Description                               |
+| -------------------------- | --------- | ------- | ----------------------------------------- |
+| `statusBarTranslucent`     | `boolean` | `false` | Draws the modal under the status bar.     |
+| `navigationBarTranslucent` | `boolean` |         | Draws the modal under the navigation bar. |
+
+Set both to make the backdrop cover the whole screen. Content at an edge of
+the screen, such as a bottom sheet, then needs its own safe area padding.
+
+The modal also takes `hardwareAccelerated`, `supportedOrientations`,
+`presentationStyle`, `onOrientationChange`, `onDismiss` and `onShow` from the
+[`Modal`](https://reactnative.dev/docs/modal) of React Native, and passes any
+other `View` prop to the content container.
+
+## Migrating from react-native-modal
+
+Change the import:
+
+```diff
+- import Modal from 'react-native-modal';
++ import Modal from '@sbaiahmed/react-native-modal';
+```
+
+To keep the old import in a large app, alias the package in `package.json`:
+
+```json
+{
+  "dependencies": {
+    "react-native-modal": "npm:@sbaiahmed/react-native-modal"
+  }
+}
+```
+
+Then check this list:
+
+- **Animations.** `react-native-animatable` is not a dependency anymore. Its
+  animation names, its easing names and its custom animation objects work as
+  before. An unknown name falls back to a fade. Animations registered with
+  `registerAnimation` of `react-native-animatable` are not seen: pass the
+  object to `animationIn` or `animationOut` instead.
+- **`useNativeDriver`** is on by default when both animations allow it.
+  The backdrop always fades on the native driver, unless
+  `useNativeDriverForBackdrop` is `false`. `hideModalContentWhileAnimating`
+  is accepted and does nothing.
+- **`onModalHide`** is also called when the modal is removed from the screen
+  while it is shown.
+- **`onSwipeComplete`** without hiding the modal puts the content back in
+  place. The deprecated `onSwipe` still works.
+- **Swipes** are ignored while the modal animates in or out.
+- **A modal that is hiding shows again at once** when `isVisible` becomes
+  `true`. The same goes for hiding a modal that is still showing.
+- The component is a function component. Props are optional in TypeScript,
+  apart from `isVisible` and `children`.
 
 ## Contributing
 
@@ -28,10 +370,19 @@ const result = multiply(3, 7);
 - [Sending a pull request](CONTRIBUTING.md#sending-a-pull-request)
 - [Code of conduct](CODE_OF_CONDUCT.md)
 
+## Credits
+
+This library takes its inspiration from:
+
+- [`react-native-modal`](https://github.com/react-native-modal/react-native-modal)
+  by Matteo Mazzarolo, Anthony Cyrille and its contributors. The props, the
+  swipe behavior and the defaults come from that project.
+- [`react-native-animatable`](https://github.com/oblador/react-native-animatable)
+  by Joel Arvidsson and its contributors. The animations, the easing names
+  and the format of custom animations come from that project.
+
+This is an independent package. It is not affiliated with either project.
+
 ## License
 
 MIT
-
----
-
-Made with [create-react-native-library](https://github.com/callstack/react-native-builder-bob)

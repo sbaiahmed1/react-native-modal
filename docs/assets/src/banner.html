@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>react-native-modal, repository preview</title>
+<style>
+  /* 1280 by 640, the size of a repository preview on GitHub. */
+  @font-face {
+    font-family: "Bricolage Grotesque";
+    src: url("fonts/BricolageGrotesque.ttf");
+    font-weight: 200 800;
+    font-stretch: 75% 100%;
+  }
+  :root {
+    --field: #2f5bea;
+    --field-deep: #2448c4;
+    --sheet: #ffffff;
+    --ink: #121316;
+    --handle: #c9cacf;
+  }
+  * { margin: 0; box-sizing: border-box; }
+  html, body { width: 1280px; height: 640px; }
+  body {
+    position: relative;
+    overflow: hidden;
+    background: var(--field);
+    color: var(--sheet);
+    font: 700 40px/1.2 "Bricolage Grotesque", sans-serif;
+    letter-spacing: -0.01em;
+  }
+  /* The screen behind the modal: one line, on the field. */
+  p { position: absolute; left: 66px; top: 52px; }
+  /* The object: a sheet on its way up, larger than the picture. */
+  .sheet {
+    position: absolute;
+    left: 28px;
+    top: 236px;
+    width: 1400px;
+    height: 640px;
+    padding: 92px 0 0 44px;
+    border-radius: 72px 0 0 0;
+    background: var(--sheet);
+    color: var(--ink);
+    transform: rotate(-3.5deg);
+    transform-origin: 0 0;
+    box-shadow: 0 -24px 60px rgb(10 20 70 / 0.35);
+  }
+  .sheet::before {
+    content: "";
+    position: absolute;
+    left: 560px;
+    top: 30px;
+    width: 132px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--handle);
+  }
+  h1 {
+    font: 800 176px/0.9 "Bricolage Grotesque", sans-serif;
+    font-stretch: 75%;
+    letter-spacing: -0.012em;
+    white-space: nowrap;
+  }
+  .facts { margin: 30px 0 0 8px; font-size: 44px; color: #5c5f66; }
+</style>
+</head>
+<body>
+<p>An animated modal for React Native</p>
+<div class="sheet">
+  <h1>react-native-modal</h1>
+  <div class="facts">62 animations, swipe to close, no dependencies</div>
+</div>
+</body>
+</html>
