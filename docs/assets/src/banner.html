@@ -11,39 +11,47 @@
     font-weight: 200 800;
     font-stretch: 75% 100%;
   }
-  :root {
-    --field: #2f5bea;
-    --field-deep: #2448c4;
-    --sheet: #ffffff;
-    --ink: #121316;
-    --handle: #c9cacf;
-  }
+  :root { --ink: #160a2e; --pink: #ff4fb8; }
   * { margin: 0; box-sizing: border-box; }
   html, body { width: 1280px; height: 640px; }
   body {
     position: relative;
     overflow: hidden;
-    background: var(--field);
-    color: var(--sheet);
+    background:
+      radial-gradient(700px 420px at 78% 112%, rgb(255 94 138 / 0.7), transparent 70%),
+      radial-gradient(620px 400px at 8% 118%, rgb(123 60 255 / 0.65), transparent 70%),
+      linear-gradient(180deg, #0b0a26 0%, #17103f 48%, #2b1157 100%);
+    color: #ffffff;
     font: 700 40px/1.2 "Bricolage Grotesque", sans-serif;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.005em;
   }
-  /* The screen behind the modal: one line, on the field. */
-  p { position: absolute; left: 66px; top: 52px; }
+  p { position: absolute; left: 70px; top: 70px; color: var(--pink); }
+  h1 {
+    position: absolute;
+    left: 64px;
+    top: 136px;
+    font: 800 180px/0.9 "Bricolage Grotesque", sans-serif;
+    font-stretch: 75%;
+    letter-spacing: -0.008em;
+    white-space: nowrap;
+    text-shadow: 0 0 70px rgb(255 79 184 / 0.45);
+  }
   /* The object: a sheet on its way up, larger than the picture. */
   .sheet {
     position: absolute;
     left: 28px;
-    top: 236px;
-    width: 1400px;
-    height: 640px;
-    padding: 92px 0 0 44px;
+    top: 420px;
+    width: 1500px;
+    height: 600px;
+    padding: 78px 0 0 50px;
     border-radius: 72px 0 0 0;
-    background: var(--sheet);
+    background: linear-gradient(100deg, #ffb347 0%, #ff5e8a 45%, #9a4bff 100%);
     color: var(--ink);
-    transform: rotate(-3.5deg);
+    font-size: 46px;
+    white-space: nowrap;
+    transform: rotate(-3deg);
     transform-origin: 0 0;
-    box-shadow: 0 -24px 60px rgb(10 20 70 / 0.35);
+    box-shadow: 0 -16px 90px rgb(255 94 138 / 0.5);
   }
   .sheet::before {
     content: "";
@@ -53,22 +61,13 @@
     width: 132px;
     height: 16px;
     border-radius: 999px;
-    background: var(--handle);
+    background: rgb(255 255 255 / 0.7);
   }
-  h1 {
-    font: 800 176px/0.9 "Bricolage Grotesque", sans-serif;
-    font-stretch: 75%;
-    letter-spacing: -0.012em;
-    white-space: nowrap;
-  }
-  .facts { margin: 30px 0 0 8px; font-size: 44px; color: #5c5f66; }
 </style>
 </head>
 <body>
 <p>An animated modal for React Native</p>
-<div class="sheet">
-  <h1>react-native-modal</h1>
-  <div class="facts">62 animations, swipe to close, no dependencies</div>
-</div>
+<h1>react-native-modal</h1>
+<div class="sheet">62 animations, swipe to close, no dependencies</div>
 </body>
 </html>

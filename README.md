@@ -1,31 +1,17 @@
-<p align="center">
-  <img src="docs/assets/banner.png" alt="react-native-modal, an animated modal for React Native" width="100%" />
-</p>
-
 <h1 align="center">React Native modal</h1>
 
 <p align="center">
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2f5bea" /></a>
-  <img alt="Platforms: iOS, Android and web" src="https://img.shields.io/badge/platforms-iOS%20%7C%20Android%20%7C%20web-2f5bea" />
-  <img alt="No runtime dependencies" src="https://img.shields.io/badge/dependencies-0-2f5bea" />
-  <img alt="Written in TypeScript" src="https://img.shields.io/badge/types-TypeScript-2f5bea" />
-  <img alt="Works in Expo Go" src="https://img.shields.io/badge/Expo%20Go-ready-2f5bea" />
+  An animated modal for React Native, with 62 animations, swipe to close and keyboard avoidance.<br />
+  A maintained rewrite of <a href="https://github.com/react-native-modal/react-native-modal"><code>react-native-modal</code></a> that keeps the same props.
 </p>
 
 <p align="center">
-  <a href="#installation">Installation</a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#recipes">Recipes</a> ·
-  <a href="#animations">Animations</a> ·
-  <a href="#props">Props</a> ·
-  <a href="#migrating-from-react-native-modal">Migrating</a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-7b3cff" /></a>
+  <img alt="Platforms: iOS, Android and web" src="https://img.shields.io/badge/platforms-iOS%20%7C%20Android%20%7C%20web-7b3cff" />
+  <img alt="No runtime dependencies" src="https://img.shields.io/badge/dependencies-0-7b3cff" />
+  <img alt="Written in TypeScript" src="https://img.shields.io/badge/types-TypeScript-7b3cff" />
+  <img alt="Works in Expo Go" src="https://img.shields.io/badge/Expo%20Go-ready-7b3cff" />
 </p>
-
-`@sbaiahmed/react-native-modal` is an animated modal for React Native, with
-62 animations, swipe to close and keyboard avoidance. It is a maintained
-rewrite of
-[`react-native-modal`](https://github.com/react-native-modal/react-native-modal)
-that keeps the same props.
 
 <p align="center">
   <a href="docs/assets/promo.mp4">
@@ -33,7 +19,15 @@ that keeps the same props.
   </a>
 </p>
 
-<p align="center"><sub>Open the film in <a href="docs/assets/promo.mp4">full quality</a>.</sub></p>
+<p align="center">
+  <a href="#installation">Installation</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#migrating-from-react-native-modal">Migrating</a> ·
+  <a href="#recipes">Recipes</a> ·
+  <a href="#animations">Animations</a> ·
+  <a href="#props">Props</a> ·
+  <a href="docs/assets/promo.mp4">Film with sound</a>
+</p>
 
 ## Features
 
@@ -48,17 +42,17 @@ that keeps the same props.
 | **No dependencies**    | Everything is built on the `Animated` API of React Native.         |
 | **Drop-in**            | The props of `react-native-modal` work as they are.                |
 
-## Requirements
-
-- React Native 0.74 or later. The library is tested on React Native 0.88.
-- iOS, Android and web.
-- No native code: it works in Expo Go.
-
 ## Installation
 
 ```sh
 npm install @sbaiahmed/react-native-modal
 ```
+
+Requirements:
+
+- React Native 0.74 or later. The library is tested on React Native 0.88.
+- iOS, Android and web.
+- No native code: it works in Expo Go.
 
 ## Quick start
 
@@ -94,6 +88,46 @@ export function Example() {
 
 The [example app](example/src) shows every feature, and has a playground to
 try each animation. Run it with `yarn example start`.
+
+## Migrating from react-native-modal
+
+Change the import:
+
+```diff
+- import Modal from 'react-native-modal';
++ import Modal from '@sbaiahmed/react-native-modal';
+```
+
+To keep the old import in a large app, alias the package in `package.json`:
+
+```json
+{
+  "dependencies": {
+    "react-native-modal": "npm:@sbaiahmed/react-native-modal"
+  }
+}
+```
+
+Then check this list:
+
+- **Animations.** `react-native-animatable` is not a dependency anymore. Its
+  animation names, its easing names and its custom animation objects work as
+  before. An unknown name falls back to a fade. Animations registered with
+  `registerAnimation` of `react-native-animatable` are not seen: pass the
+  object to `animationIn` or `animationOut` instead.
+- **`useNativeDriver`** is on by default when both animations allow it.
+  The backdrop always fades on the native driver, unless
+  `useNativeDriverForBackdrop` is `false`. `hideModalContentWhileAnimating`
+  is accepted and does nothing.
+- **`onModalHide`** is also called when the modal is removed from the screen
+  while it is shown.
+- **`onSwipeComplete`** without hiding the modal puts the content back in
+  place. The deprecated `onSwipe` still works.
+- **Swipes** are ignored while the modal animates in or out.
+- **A modal that is hiding shows again at once** when `isVisible` becomes
+  `true`. The same goes for hiding a modal that is still showing.
+- The component is a function component. Props are optional in TypeScript,
+  apart from `isVisible` and `children`.
 
 ## Recipes
 
@@ -243,9 +277,10 @@ with a production bundle.
 
 ## Props
 
-Only `isVisible` and `children` are required.
+Only `isVisible` and `children` are required. Select a group to open it.
 
-### Content
+<details open>
+<summary><b>Content</b></summary>
 
 | Name                          | Type        | Default     | Description                                                                                                     |
 | ----------------------------- | ----------- | ----------- | --------------------------------------------------------------------------------------------------------------- |
@@ -257,7 +292,10 @@ Only `isVisible` and `children` are required.
 | `testID`                      | `string`    |             | Sets the test ID of the modal.                                                                                  |
 | `deviceWidth`, `deviceHeight` | `number`    | window size | Override the size used for the margin and for the distance of the slides.                                       |
 
-### Animation
+</details>
+
+<details>
+<summary><b>Animation</b></summary>
 
 | Name                         | Type           | Default                                     | Description                                                                                                                         |
 | ---------------------------- | -------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -268,7 +306,10 @@ Only `isVisible` and `children` are required.
 | `useNativeDriver`            | `boolean`      | see [Smooth animations](#smooth-animations) | Runs the animations of the content on the native driver. With `true`, the modal skips any property the native driver can't animate. |
 | `useNativeDriverForBackdrop` | `boolean`      | `true`, `false` on web                      | Fades the backdrop on the native driver.                                                                                            |
 
-### Backdrop
+</details>
+
+<details>
+<summary><b>Backdrop</b></summary>
 
 | Name                          | Type         | Default   | Description                                                                                              |
 | ----------------------------- | ------------ | --------- | -------------------------------------------------------------------------------------------------------- |
@@ -281,7 +322,10 @@ Only `isVisible` and `children` are required.
 | `backdropAccessibilityLabel`  | `string`     |           | Makes the backdrop a button that screen readers announce with this label, when `onBackdropPress` is set. |
 | `backdropTestID`              | `string`     |           | Sets the test ID of the backdrop.                                                                        |
 
-### Events
+</details>
+
+<details>
+<summary><b>Events</b></summary>
 
 | Name                | Type         | Default | Description                                                                          |
 | ------------------- | ------------ | ------- | ------------------------------------------------------------------------------------ |
@@ -292,7 +336,10 @@ Only `isVisible` and `children` are required.
 | `onBackdropPress`   | `() => void` |         | Called when the backdrop is pressed.                                                 |
 | `onBackButtonPress` | `() => void` |         | Called when the Android back button is pressed.                                      |
 
-### Swipe and scroll
+</details>
+
+<details>
+<summary><b>Swipe and scroll</b></summary>
 
 | Name                    | Type                                           | Default | Description                                                                                          |
 | ----------------------- | ---------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
@@ -309,7 +356,10 @@ Only `isVisible` and `children` are required.
 | `scrollOffsetMax`       | `number`                                       | `0`     | Sets the offset after which scrolling resists.                                                       |
 | `scrollHorizontal`      | `boolean`                                      | `false` | Tells the modal that the content scrolls horizontally.                                               |
 
-### Android system bars
+</details>
+
+<details>
+<summary><b>Android system bars</b></summary>
 
 | Name                       | Type      | Default | Description                               |
 | -------------------------- | --------- | ------- | ----------------------------------------- |
@@ -319,50 +369,12 @@ Only `isVisible` and `children` are required.
 Set both to make the backdrop cover the whole screen. Content at an edge of
 the screen, such as a bottom sheet, then needs its own safe area padding.
 
+</details>
+
 The modal also takes `hardwareAccelerated`, `supportedOrientations`,
 `presentationStyle`, `onOrientationChange`, `onDismiss` and `onShow` from the
 [`Modal`](https://reactnative.dev/docs/modal) of React Native, and passes any
 other `View` prop to the content container.
-
-## Migrating from react-native-modal
-
-Change the import:
-
-```diff
-- import Modal from 'react-native-modal';
-+ import Modal from '@sbaiahmed/react-native-modal';
-```
-
-To keep the old import in a large app, alias the package in `package.json`:
-
-```json
-{
-  "dependencies": {
-    "react-native-modal": "npm:@sbaiahmed/react-native-modal"
-  }
-}
-```
-
-Then check this list:
-
-- **Animations.** `react-native-animatable` is not a dependency anymore. Its
-  animation names, its easing names and its custom animation objects work as
-  before. An unknown name falls back to a fade. Animations registered with
-  `registerAnimation` of `react-native-animatable` are not seen: pass the
-  object to `animationIn` or `animationOut` instead.
-- **`useNativeDriver`** is on by default when both animations allow it.
-  The backdrop always fades on the native driver, unless
-  `useNativeDriverForBackdrop` is `false`. `hideModalContentWhileAnimating`
-  is accepted and does nothing.
-- **`onModalHide`** is also called when the modal is removed from the screen
-  while it is shown.
-- **`onSwipeComplete`** without hiding the modal puts the content back in
-  place. The deprecated `onSwipe` still works.
-- **Swipes** are ignored while the modal animates in or out.
-- **A modal that is hiding shows again at once** when `isVisible` becomes
-  `true`. The same goes for hiding a modal that is still showing.
-- The component is a function component. Props are optional in TypeScript,
-  apart from `isVisible` and `children`.
 
 ## Contributing
 
