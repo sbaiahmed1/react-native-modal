@@ -45,7 +45,7 @@
 ## Installation
 
 ```sh
-npm install @sbaiahmed/react-native-modal
+npm install @sbaiahmed1/react-native-modal
 ```
 
 Requirements:
@@ -61,7 +61,7 @@ Show a modal, and close it from the backdrop or the Android back button:
 ```tsx
 import { useState } from 'react';
 import { Button, Text, View } from 'react-native';
-import Modal from '@sbaiahmed/react-native-modal';
+import Modal from '@sbaiahmed1/react-native-modal';
 
 export function Example() {
   const [isVisible, setVisible] = useState(false);
@@ -95,7 +95,7 @@ Change the import:
 
 ```diff
 - import Modal from 'react-native-modal';
-+ import Modal from '@sbaiahmed/react-native-modal';
++ import Modal from '@sbaiahmed1/react-native-modal';
 ```
 
 To keep the old import in a large app, alias the package in `package.json`:
@@ -103,7 +103,7 @@ To keep the old import in a large app, alias the package in `package.json`:
 ```json
 {
   "dependencies": {
-    "react-native-modal": "npm:@sbaiahmed/react-native-modal"
+    "react-native-modal": "npm:@sbaiahmed1/react-native-modal"
   }
 }
 ```

@@ -9,8 +9,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Modal from '@sbaiahmed/react-native-modal';
-import type { AnimationName, ModalProps } from '@sbaiahmed/react-native-modal';
+import Modal from '@sbaiahmed1/react-native-modal';
+import type { AnimationName, ModalProps } from '@sbaiahmed1/react-native-modal';
 
 import { Button, Card, colors, styles as ui } from './ui';
 

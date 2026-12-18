@@ -1,5 +1,5 @@
 {
-  "name": "@sbaiahmed/react-native-modal",
+  "name": "@sbaiahmed1/react-native-modal",
   "version": "0.0.0",
   "description": "An enhanced, animated, customizable Modal for React Native. (Remastered)",
   "main": "./lib/module/index.js",
@@ -32,7 +32,7 @@
     "!**/.*"
   ],
   "scripts": {
-    "example": "yarn workspace @sbaiahmed/react-native-modal-example",
+    "example": "yarn workspace @sbaiahmed1/react-native-modal-example",
     "clean": "del-cli lib",
     "prepare": "bob build",
     "typecheck": "tsc",
@@ -64,6 +64,7 @@
   },
   "homepage": "https://github.com/sbaiahmed1/react-native-modal#readme",
   "publishConfig": {
+    "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
   "devDependencies": {

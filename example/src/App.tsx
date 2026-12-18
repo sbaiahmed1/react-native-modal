@@ -7,7 +7,7 @@ import {
 } from 'react';
 import type { Ref } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ANIMATION_NAMES } from '@sbaiahmed/react-native-modal';
+import { ANIMATION_NAMES } from '@sbaiahmed1/react-native-modal';
 
 import { BENCHMARKED, Demos, REEL, SECTIONS } from './Demos';
 import type { DemoId, PlaygroundSettings } from './Demos';
