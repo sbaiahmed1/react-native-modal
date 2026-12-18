@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Modal from '../../../src';
@@ -18,6 +19,8 @@ interface Props {
   visible: boolean;
   onShow: () => void;
   onHide: () => void;
+  /** Hides the button of the screen, when the page has its own. */
+  hideButton?: boolean;
   /** What the card says under its title. */
   children?: ReactNode;
 }
@@ -26,23 +29,33 @@ interface Props {
  * A small screen with the real modal in it. `coverScreen` is off, so the
  * modal stays inside the frame.
  */
-export function Stage({ settings, visible, onShow, onHide, children }: Props) {
+export function Stage({ settings, visible, onShow, onHide, hideButton = false, children }: Props) {
   const bottom = settings.position === 'bottom';
+  // The modal sizes its margin and its slides from the window. Here the
+  // screen is a frame on a page, so the modal gets the size of the frame.
+  const [size, setSize] = useState({ width: 0, height: 0 });
   return (
-    <View style={styles.screen}>
+    <View
+      style={styles.screen}
+      onLayout={({ nativeEvent }) => setSize({ width: nativeEvent.layout.width, height: nativeEvent.layout.height })}
+    >
       <View style={styles.lines}>
         <View style={[styles.line, styles.lineShort]} />
         <View style={styles.line} />
         <View style={styles.line} />
         <View style={[styles.line, styles.lineMid]} />
       </View>
-      <Pressable accessibilityRole="button" onPress={onShow} style={styles.show} testID="stage-show">
-        <Text style={styles.showLabel}>Show the modal</Text>
-      </Pressable>
+      {hideButton ? null : (
+        <Pressable accessibilityRole="button" onPress={onShow} style={styles.show} testID="stage-show">
+          <Text style={styles.showLabel}>Show the modal</Text>
+        </Pressable>
+      )}
 
       <Modal
         isVisible={visible}
         coverScreen={false}
+        deviceWidth={size.width || undefined}
+        deviceHeight={size.height || undefined}
         animationIn={settings.animationIn}
         animationOut={settings.animationOut}
         animationInTiming={settings.duration}

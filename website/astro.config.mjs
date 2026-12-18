@@ -50,7 +50,8 @@ export default defineConfig({
       alias: { 'react-native': 'react-native-web' },
       dedupe: ['react', 'react-dom', 'react-native-web'],
     },
-    define: { __DEV__: 'false' },
+    // React Native for Web reads `global`, which a browser does not have.
+    define: { __DEV__: 'false', global: 'globalThis' },
     server: { fs: { allow: ['..'] } },
   },
 });

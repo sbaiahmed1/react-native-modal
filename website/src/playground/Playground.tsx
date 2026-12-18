@@ -72,7 +72,7 @@ export default function Playground() {
     <div className="grid gap-10 lg:grid-cols-[330px_minmax(0,1fr)] lg:gap-14">
       <div className="mx-auto w-full max-w-[330px]">
         <div className="stage-frame h-[600px] overflow-hidden rounded-[44px] border-[10px] border-[#05040f]">
-          <Stage settings={settings} visible={visible} onShow={show} onHide={hide}>
+          <Stage settings={settings} visible={visible} onShow={show} onHide={hide} hideButton>
             <Text style={{ fontSize: 14, color: '#5e5a78', marginTop: 4 }}>
               then {String(settings.animationOut)}
             </Text>
