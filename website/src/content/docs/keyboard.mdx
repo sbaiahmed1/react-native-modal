@@ -1,0 +1,26 @@
+---
+title: Keep a text input above the keyboard
+description: Move the content of the modal out of the way of the keyboard.
+group: Guides
+order: 3
+---
+
+A text input at the bottom of a modal ends up under the keyboard. `avoidKeyboard` moves the content up.
+
+## Turn it on
+
+```tsx
+<Modal isVisible={isVisible} avoidKeyboard style={{ justifyContent: 'flex-end', margin: 0 }}>
+  <View style={{ backgroundColor: 'white', padding: 20 }}>
+    <TextInput placeholder="Type here" />
+  </View>
+</Modal>
+```
+
+When the keyboard opens, the content rises with it, and comes back down when it closes.
+
+## On each platform
+
+- On iOS, the modal adds padding of the height of the keyboard.
+- On Android, the window of the modal resizes for the keyboard by itself. With `statusBarTranslucent`, the window stops resizing, so the modal adds the padding instead.
+- On the web, there is no keyboard to avoid, and the prop does nothing.

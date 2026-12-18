@@ -1,0 +1,17 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Compare from '../components/Compare.astro';
+import Features from '../components/Features.astro';
+import Film from '../components/Film.astro';
+import Hero from '../components/Hero.astro';
+import { SITE_DESCRIPTION } from '../lib/llms';
+---
+
+<BaseLayout title="react-native-modal" description={SITE_DESCRIPTION}>
+  <div data-pagefind-body>
+    <Hero />
+    <Film />
+    <Features />
+    <Compare />
+  </div>
+</BaseLayout>

@@ -1,0 +1,28 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { withBase } from '../lib/paths';
+---
+
+<BaseLayout title="Page not found" description="This page does not exist." index={false}>
+  <section class="mx-auto flex max-w-6xl flex-col items-start px-5 pt-16 pb-24 sm:px-8">
+    <p class="number font-display font-extrabold" aria-hidden="true">404</p>
+    <h1 class="mt-2 font-display text-[clamp(32px,4.4vw,56px)] leading-none font-extrabold tracking-[-0.04em] text-ink">This page is not here.</h1>
+    <p class="mt-5 max-w-[46ch] text-[17px] leading-[1.5] text-ink-2">The address may be mistyped, or the page may have moved.</p>
+    <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
+      <a href={withBase('/')} class="primary inline-flex min-h-12 items-center rounded-full px-6 text-[16px] font-semibold">Go to the home page</a>
+      <a href={withBase('/docs/')} class="inline-flex min-h-12 items-center text-[16px] font-semibold text-ink underline-offset-4 hover:underline">Read the docs</a>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .number {
+    font-size: clamp(120px, 26vw, 300px);
+    line-height: 0.85;
+    letter-spacing: -0.05em;
+    background: var(--sunset);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+</style>

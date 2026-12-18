@@ -1,0 +1,41 @@
+---
+title: Migrating from react-native-modal
+description: Replace react-native-modal, and check what behaves differently.
+group: Get started
+order: 3
+---
+
+The props of `react-native-modal` work as they are. Most apps only change the import.
+
+## Change the import
+
+Replace the name of the package:
+
+```diff
+- import Modal from 'react-native-modal';
++ import Modal from '@sbaiahmed/react-native-modal';
+```
+
+To keep the old import in a large app, alias the package in `package.json`:
+
+```json
+{
+  "dependencies": {
+    "react-native-modal": "npm:@sbaiahmed/react-native-modal"
+  }
+}
+```
+
+Then remove `react-native-animatable`, unless your app uses it elsewhere.
+
+## What behaves differently
+
+- **Animations.** `react-native-animatable` is not a dependency anymore. Its animation names, its easing names and its custom animation objects work as before. An unknown name falls back to a fade.
+- **Registered animations.** An animation registered with `registerAnimation` of `react-native-animatable` is not seen. Pass the object to `animationIn` or `animationOut`.
+- **The native driver.** `useNativeDriver` is on by default when both animations allow it. The backdrop always fades on the native driver, unless `useNativeDriverForBackdrop` is `false`.
+- **Showing and hiding at once.** A modal that is hiding shows again at once when `isVisible` becomes `true`. The same goes for hiding a modal that is still showing.
+- **onModalHide.** It is also called when the modal is removed from the screen while it is shown.
+- **onSwipeComplete.** When you leave the modal open, the content goes back in place. The deprecated `onSwipe` still works.
+- **Swipes.** A swipe is ignored while the modal animates in or out.
+- **hideModalContentWhileAnimating.** The prop is accepted and does nothing.
+- **TypeScript.** Every prop is optional apart from `isVisible` and `children`. The component is a function component, so a `ref` to it has no `open()` or `close()`.

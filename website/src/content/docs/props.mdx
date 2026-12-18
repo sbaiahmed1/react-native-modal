@@ -1,0 +1,64 @@
+---
+title: Props
+description: Every prop of the modal, with its type and its default.
+group: Reference
+order: 3
+---
+
+import PropsTable from '../../components/PropsTable.astro';
+import {
+  androidProps,
+  animationProps,
+  backdropProps,
+  contentProps,
+  eventProps,
+  iosProps,
+  swipeProps,
+} from '../props-data/modal';
+
+Only `isVisible` and `children` are required. The modal passes any other `View` prop to its content container.
+
+## Content
+
+<PropsTable rows={contentProps} />
+
+## Animation
+
+<PropsTable rows={animationProps} />
+
+## Backdrop
+
+<PropsTable rows={backdropProps} />
+
+## Events
+
+<PropsTable rows={eventProps} />
+
+## Swipe and scroll
+
+<PropsTable rows={swipeProps} />
+
+## Android
+
+<PropsTable rows={androidProps} />
+
+## iOS
+
+<PropsTable rows={iosProps} />
+
+## Types
+
+The package exports the types of its props:
+
+```tsx
+import type {
+  AnimationName,
+  CustomAnimation,
+  Direction,
+  EasingName,
+  ModalProps,
+  OnSwipeCompleteParams,
+  Orientation,
+  PresentationStyle,
+} from '@sbaiahmed/react-native-modal';
+```

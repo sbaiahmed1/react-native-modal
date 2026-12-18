@@ -1,0 +1,41 @@
+---
+import FactTable from './FactTable.astro';
+import { withBase } from '../lib/paths';
+
+const rows = [
+  {
+    label: 'React Native 0.88',
+    cells: ['Works. The library is tested on it.', 'Calls `InteractionManager`, which React Native 0.88 removed.'],
+  },
+  {
+    label: 'Animations',
+    cells: ['Has its own engine on the `Animated` API.', 'Depends on `react-native-animatable`, last released in October 2023.'],
+  },
+  {
+    label: 'A change during an animation',
+    cells: ['Turns the animation around from where it is.', 'Ignores a change of `isVisible` until the animation ends.'],
+  },
+  {
+    label: 'Native driver',
+    cells: ['Uses it by default, for the content and the backdrop.', 'Leaves it off by default.'],
+  },
+  {
+    label: 'Props',
+    cells: ['Takes the same props, and exports their types.', 'Sets the names this library follows.'],
+  },
+];
+---
+
+<section class="mx-auto mt-24 max-w-6xl px-5 sm:px-8">
+  <h2 class="font-display text-[clamp(32px,4.4vw,56px)] leading-none font-extrabold tracking-[-0.04em] text-ink">How it compares</h2>
+  <p class="mt-4 max-w-[52ch] text-[17px] leading-[1.5] text-ink-2">
+    Next to <code class="text-ink">react-native-modal</code> 14, the library it replaces.
+  </p>
+  <div class="mt-8">
+    <FactTable name="compare" head={['', '@sbaiahmed/react-native-modal', 'react-native-modal']} rows={rows} />
+  </div>
+  <p class="mt-6 text-[17px] text-ink-2">
+    Coming from <code class="text-ink">react-native-modal</code>? Read the
+    <a href={withBase('/docs/migration')} class="font-medium text-ink underline underline-offset-4">migration guide</a>.
+  </p>
+</section>

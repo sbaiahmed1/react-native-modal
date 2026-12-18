@@ -1,0 +1,106 @@
+---
+import { withBase } from '../lib/paths';
+---
+
+<section class="mx-auto mt-16 max-w-6xl px-5 sm:px-8">
+  <h2 class="font-display text-[clamp(32px,4.4vw,56px)] leading-none font-extrabold tracking-[-0.04em] text-ink">On iOS and Android</h2>
+  <p class="mt-4 max-w-[52ch] text-[17px] leading-[1.5] text-ink-2">
+    Eight animations, recorded on an iOS simulator and on an Android phone, playing side by side.
+  </p>
+  <div class="film mt-8" data-film>
+    <video
+      muted
+      loop
+      playsinline
+      preload="none"
+      poster={withBase('/media/promo-poster.jpg')}
+      aria-label="The modal playing eight animations on iOS and on Android"
+    >
+      <source src={withBase('/media/promo.mp4')} type="video/mp4" />
+    </video>
+    <div class="film-bar">
+      <button type="button" data-film-play aria-label="Pause the film">Pause</button>
+      <button type="button" data-film-sound aria-pressed="false">Turn the sound on</button>
+    </div>
+  </div>
+</section>
+
+<script>
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const film of document.querySelectorAll<HTMLElement>('[data-film]')) {
+    const video = film.querySelector('video');
+    const play = film.querySelector<HTMLButtonElement>('[data-film-play]');
+    const sound = film.querySelector<HTMLButtonElement>('[data-film-sound]');
+    if (!video || !play || !sound) continue;
+    // A press on Pause holds, even when the film scrolls back into view.
+    let paused = reduced;
+
+    const label = () => {
+      play.textContent = video.paused ? 'Play' : 'Pause';
+      play.setAttribute('aria-label', video.paused ? 'Play the film' : 'Pause the film');
+    };
+    video.addEventListener('play', label);
+    video.addEventListener('pause', label);
+    label();
+
+    play.addEventListener('click', () => {
+      paused = !video.paused;
+      if (video.paused) void video.play().catch(() => {});
+      else video.pause();
+    });
+    sound.addEventListener('click', () => {
+      video.muted = !video.muted;
+      sound.textContent = video.muted ? 'Turn the sound on' : 'Turn the sound off';
+      sound.setAttribute('aria-pressed', String(!video.muted));
+      if (!video.muted && video.paused) {
+        paused = false;
+        void video.play().catch(() => {});
+      }
+    });
+
+    // The film plays while it is on screen, muted until asked.
+    new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting && !paused) void video.play().catch(() => {});
+        else video.pause();
+      },
+      { threshold: 0.35 }
+    ).observe(video);
+  }
+</script>
+
+<style>
+  .film {
+    overflow: hidden;
+    border-radius: 32px;
+    background: #0b0a26;
+  }
+  video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+  }
+  .film-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px;
+  }
+  button {
+    min-height: 44px;
+    border-radius: 999px;
+    padding: 0 18px;
+    background: rgb(255 255 255 / 0.12);
+    color: #f5f4fb;
+    font-size: 15px;
+    font-weight: 600;
+    transition: background-color 150ms ease;
+  }
+  button:hover {
+    background: rgb(255 255 255 / 0.2);
+  }
+  button:focus-visible {
+    outline: 2px solid #f5f4fb;
+    outline-offset: 2px;
+  }
+</style>

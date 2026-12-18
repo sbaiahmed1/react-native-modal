@@ -1,0 +1,35 @@
+---
+import InstallSnippet from './InstallSnippet.astro';
+import HeroDemo from '../playground/HeroDemo.tsx';
+import { withBase } from '../lib/paths';
+---
+
+<section class="mx-auto grid max-w-6xl items-center gap-14 px-5 pt-10 pb-12 sm:px-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:pt-16">
+  <div class="min-w-0">
+    <h1 class="max-w-[12ch] font-display text-[clamp(44px,6vw,84px)] leading-[0.92] font-extrabold tracking-[-0.045em] text-balance text-ink">
+      Modals that move the way you want.
+    </h1>
+    <p class="mt-7 max-w-[44ch] text-[17px] leading-[1.5] text-pretty text-ink-2">
+      An animated modal for React Native, with 62 animations, swipe to close and keyboard avoidance. It keeps the props of{' '}
+      <code class="text-ink">react-native-modal</code> and has no dependencies.
+    </p>
+    <div class="mt-9">
+      <InstallSnippet />
+    </div>
+    <div class="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
+      <a
+        href={withBase('/docs/')}
+        class="primary inline-flex min-h-12 items-center rounded-full px-6 text-[16px] font-semibold select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      >
+        Read the docs
+      </a>
+      <a href={withBase('/playground/')} class="inline-flex min-h-12 items-center text-[16px] font-semibold text-ink underline-offset-4 hover:underline">
+        Open the playground
+      </a>
+    </div>
+  </div>
+  <div class="min-w-0" data-hero-demo>
+    <HeroDemo client:only="react" />
+    <p class="mt-4 text-center text-[14px] text-ink-2">The real component, running in your browser.</p>
+  </div>
+</section>

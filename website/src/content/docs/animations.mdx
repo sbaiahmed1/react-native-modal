@@ -1,0 +1,51 @@
+---
+title: Animations
+description: The 62 animation names, and how to use them.
+group: Reference
+order: 1
+---
+
+`animationIn` and `animationOut` take the name of an animation. The names and the motion are the ones of `react-native-animatable`.
+
+## Names
+
+| Group | Names |
+| --- | --- |
+| Slide | `slideInUp`, `slideInDown`, `slideInLeft`, `slideInRight`, `slideOutUp`, `slideOutDown`, `slideOutLeft`, `slideOutRight` |
+| Fade | `fadeIn`, `fadeInUp`, `fadeInDown`, `fadeInLeft`, `fadeInRight`, `fadeInUpBig`, `fadeInDownBig`, `fadeInLeftBig`, `fadeInRightBig`, `fadeOut`, `fadeOutUp`, `fadeOutDown`, `fadeOutLeft`, `fadeOutRight`, `fadeOutUpBig`, `fadeOutDownBig`, `fadeOutLeftBig`, `fadeOutRightBig` |
+| Zoom | `zoomIn`, `zoomInUp`, `zoomInDown`, `zoomInLeft`, `zoomInRight`, `zoomOut`, `zoomOutUp`, `zoomOutDown`, `zoomOutLeft`, `zoomOutRight` |
+| Bounce | `bounceIn`, `bounceInUp`, `bounceInDown`, `bounceInLeft`, `bounceInRight`, `bounceOut`, `bounceOutUp`, `bounceOutDown`, `bounceOutLeft`, `bounceOutRight` |
+| Flip | `flipInX`, `flipInY`, `flipOutX`, `flipOutY` |
+| Speed | `lightSpeedIn`, `lightSpeedOut` |
+| Attention | `bounce`, `flash`, `jello`, `pulse`, `rotate`, `rubberBand`, `shake`, `swing`, `tada`, `wobble` |
+
+The [playground](/react-native-modal/playground) plays each one.
+
+## Defaults
+
+- `animationIn` is `slideInUp`, and `animationOut` is `slideOutDown`.
+- Each one lasts 300 milliseconds. `animationInTiming` and `animationOutTiming` change that.
+- The easing is `ease`, unless the animation sets its own.
+
+## Slides
+
+The slides move the content by the size of the window, so the content always starts and ends off the screen. `deviceWidth` and `deviceHeight` override that size.
+
+## An animation that is interrupted
+
+When `isVisible` changes while the modal animates, the animation turns around from where it is. A modal that is sliding in slides back out along the same path.
+
+## The list in code
+
+`ANIMATION_NAMES` is the list of the names, and `AnimationName` is its type:
+
+```tsx
+import { ANIMATION_NAMES } from '@sbaiahmed/react-native-modal';
+import type { AnimationName } from '@sbaiahmed/react-native-modal';
+
+const entrances: AnimationName[] = ANIMATION_NAMES.filter((name) => name.includes('In'));
+```
+
+An unknown name falls back to a fade, with a warning in development.
+
+To write your own, read [Custom animations](/react-native-modal/docs/custom-animations).

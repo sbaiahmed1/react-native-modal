@@ -1,0 +1,34 @@
+---
+title: Cover the Android system bars
+description: Draw the backdrop under the status bar and the navigation bar on Android.
+group: Guides
+order: 6
+---
+
+On Android, a native modal stays between the status bar and the navigation bar, so the backdrop leaves both uncovered.
+
+## Draw under the bars
+
+```tsx
+<Modal isVisible={isVisible} statusBarTranslucent navigationBarTranslucent>
+  {/* content */}
+</Modal>
+```
+
+The backdrop then covers the whole screen.
+
+## Keep the content clear of the bars
+
+Content at an edge of the screen now draws under the bars too. Give a bottom sheet the padding of the safe area:
+
+```tsx
+const insets = useSafeAreaInsets();
+
+<Modal isVisible={isVisible} statusBarTranslucent navigationBarTranslucent style={{ justifyContent: 'flex-end', margin: 0 }}>
+  <View style={{ backgroundColor: 'white', padding: 20, paddingBottom: 20 + insets.bottom }}>{/* content */}</View>
+</Modal>;
+```
+
+`useSafeAreaInsets` comes from `react-native-safe-area-context`.
+
+Both props do nothing on iOS, on the web, and with `coverScreen` off.

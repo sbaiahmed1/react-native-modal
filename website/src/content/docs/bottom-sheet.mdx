@@ -1,0 +1,50 @@
+---
+title: Make a bottom sheet
+description: Put the content at the bottom of the screen, and close it with a swipe down.
+group: Guides
+order: 1
+---
+
+A bottom sheet is a modal whose content sits at the bottom edge and leaves when you swipe it down.
+
+## Put the content at the bottom
+
+The content container fills the screen and centers its children. Push them to the bottom, and remove the margin:
+
+```tsx
+<Modal isVisible={isVisible} style={{ justifyContent: 'flex-end', margin: 0 }}>
+  <View style={{ backgroundColor: 'white', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 }}>
+    {/* content */}
+  </View>
+</Modal>
+```
+
+## Close on a swipe down
+
+Set the direction, and hide the modal when the swipe completes:
+
+```tsx
+<Modal
+  isVisible={isVisible}
+  style={{ justifyContent: 'flex-end', margin: 0 }}
+  swipeDirection="down"
+  onSwipeComplete={() => setVisible(false)}
+  onBackdropPress={() => setVisible(false)}
+>
+  {/* content */}
+</Modal>
+```
+
+The sheet follows the finger and the backdrop fades with it. A swipe shorter than `swipeThreshold`, which is 100 points, puts the sheet back.
+
+## Swipe in several directions
+
+`swipeDirection` takes a list. The content then leaves the way it was swiped:
+
+```tsx
+<Modal isVisible={isVisible} swipeDirection={['up', 'down', 'left', 'right']} onSwipeComplete={() => setVisible(false)}>
+  {/* content */}
+</Modal>
+```
+
+For a sheet with a list in it, read [Scroll inside a sheet](/react-native-modal/docs/scrollable-sheet).

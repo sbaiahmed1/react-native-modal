@@ -1,0 +1,42 @@
+---
+title: Keep animations smooth
+description: Which animations run on the native driver, and what to do about the ones that cannot.
+group: Guides
+order: 7
+---
+
+An animation on the native driver keeps moving while your JavaScript is busy. An animation on the JS thread waits for it.
+
+## What runs on the native driver
+
+Opacity, transforms, colors, border radii and shadows do. That covers the 62 built-in animations, and most custom ones.
+
+The backdrop only fades, so it always runs on the native driver.
+
+## What runs on the JS thread
+
+An animation that changes another property, such as `height`, `width` or a margin, runs on the JS thread. The modal picks the driver from the two animations when it shows, so one such property moves both animations of the content to the JS thread.
+
+To stay on the native driver, animate a transform in place of a size. `scaleY` often does the job of `height`:
+
+```tsx
+<Modal
+  isVisible={isVisible}
+  animationIn={{ from: { opacity: 0, scaleY: 0 }, to: { opacity: 1, scaleY: 1 } }}
+  animationOut={{ from: { opacity: 1, scaleY: 1 }, to: { opacity: 0, scaleY: 0 } }}
+>
+  {/* content */}
+</Modal>
+```
+
+## Choose the driver yourself
+
+- `useNativeDriver` set to `true` keeps the native driver, and the modal skips any property it can't animate.
+- `useNativeDriver` set to `false` moves the content to the JS thread.
+- `useNativeDriverForBackdrop` set to `false` moves the backdrop to the JS thread.
+
+## How much it matters
+
+On a mid-range Android phone, with the JS thread blocked 60% of the time, the default slide drew every frame on the native driver, and about 77% of them with `useNativeDriver` set to `false`.
+
+The measure is the number of frames drawn over ten open and close cycles, read with `dumpsys gfxinfo`, in Expo Go with a production bundle.

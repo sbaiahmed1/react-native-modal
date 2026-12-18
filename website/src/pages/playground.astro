@@ -1,0 +1,16 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Playground from '../playground/Playground.tsx';
+---
+
+<BaseLayout title="Playground" description="Try each animation of the modal, and copy the code that gives it.">
+  <section class="mx-auto max-w-6xl px-5 pt-10 pb-12 sm:px-8 lg:pt-14">
+    <h1 class="font-display text-[clamp(38px,5.4vw,68px)] leading-[0.95] font-extrabold tracking-[-0.045em] text-ink">Playground</h1>
+    <p class="mt-5 max-w-[56ch] text-[17px] leading-[1.5] text-ink-2">
+      Choose an animation for each direction, then show the modal. This is the component itself, running on React Native for Web.
+    </p>
+    <div class="mt-10">
+      <Playground client:only="react" />
+    </div>
+  </section>
+</BaseLayout>

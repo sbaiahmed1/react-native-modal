@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- The social image. Open at 1200 by 630 and save a screenshot as public/og.png. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      @font-face {
+        font-family: 'Bricolage Grotesque';
+        src: url('../../docs/assets/src/fonts/BricolageGrotesque.ttf');
+        font-weight: 200 800;
+        font-stretch: 75% 100%;
+      }
+      * { margin: 0; box-sizing: border-box; }
+      html, body { width: 1200px; height: 630px; }
+      body {
+        position: relative;
+        overflow: hidden;
+        background:
+          radial-gradient(660px 400px at 78% 112%, rgb(255 94 138 / 0.7), transparent 70%),
+          radial-gradient(580px 380px at 8% 118%, rgb(123 60 255 / 0.65), transparent 70%),
+          linear-gradient(180deg, #0b0a26 0%, #17103f 48%, #2b1157 100%);
+        color: #ffffff;
+        font: 700 38px/1.2 'Bricolage Grotesque', sans-serif;
+        letter-spacing: -0.005em;
+      }
+      p { position: absolute; left: 66px; top: 70px; color: #ff4fb8; }
+      h1 {
+        position: absolute;
+        left: 60px;
+        top: 132px;
+        font: 800 170px/0.9 'Bricolage Grotesque', sans-serif;
+        font-stretch: 75%;
+        letter-spacing: -0.008em;
+        white-space: nowrap;
+        text-shadow: 0 0 70px rgb(255 79 184 / 0.45);
+      }
+      .sheet {
+        position: absolute;
+        left: 26px;
+        top: 410px;
+        width: 1500px;
+        height: 600px;
+        padding: 76px 0 0 48px;
+        border-radius: 70px 0 0 0;
+        background: linear-gradient(100deg, #ffb347 0%, #ff5e8a 45%, #9a4bff 100%);
+        color: #160a2e;
+        font-size: 44px;
+        white-space: nowrap;
+        transform: rotate(-3deg);
+        transform-origin: 0 0;
+        box-shadow: 0 -16px 90px rgb(255 94 138 / 0.5);
+      }
+      .sheet::before {
+        content: '';
+        position: absolute;
+        left: 520px;
+        top: 30px;
+        width: 128px;
+        height: 16px;
+        border-radius: 999px;
+        background: rgb(255 255 255 / 0.7);
+      }
+    </style>
+  </head>
+  <body>
+    <p>An animated modal for React Native</p>
+    <h1>react-native-modal</h1>
+    <div class="sheet">62 animations, swipe to close, no dependencies</div>
+  </body>
+</html>

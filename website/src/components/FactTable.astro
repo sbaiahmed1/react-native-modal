@@ -1,0 +1,38 @@
+---
+import type { FactRow } from '../content/props-data/types';
+
+interface Props {
+  /** A name for the table, which the checks of the built site look for. */
+  name: string;
+  head: string[];
+  rows: FactRow[];
+}
+
+const { name, head, rows } = Astro.props;
+// Backtick spans in the data render as code.
+const inline = (text: string) => text.split('`').map((part, i) => ({ part, code: i % 2 === 1 }));
+---
+
+<div class="dt-wrap">
+  <table class="dt stack" data-table={name}>
+    <thead>
+      <tr>
+        {head.map((title) => <th scope="col">{title}</th>)}
+      </tr>
+    </thead>
+    <tbody>
+      {
+        rows.map((row) => (
+          <tr>
+            <th scope="row">{row.label}</th>
+            {row.cells.map((text, index) => (
+              <td data-label={head[index + 1]} class={index > 0 ? 'muted' : undefined}>
+                {inline(text).map(({ part, code }) => (code ? <code>{part}</code> : part))}
+              </td>
+            ))}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,72 @@
+---
+title: Quick start
+description: Show a modal, and close it from the backdrop or the back button.
+group: Get started
+order: 2
+---
+
+This page shows a modal with a card in it, and closes it in the two ways people expect.
+
+## Show a modal
+
+Keep whether the modal is shown in state, and pass it to `isVisible`:
+
+```tsx
+import { useState } from 'react';
+import { Button, Text, View } from 'react-native';
+import Modal from '@sbaiahmed/react-native-modal';
+
+export function Example() {
+  const [isVisible, setVisible] = useState(false);
+  const close = () => setVisible(false);
+
+  return (
+    <View>
+      <Button title="Show" onPress={() => setVisible(true)} />
+      <Modal isVisible={isVisible} onBackdropPress={close} onBackButtonPress={close}>
+        <View style={{ backgroundColor: 'white', borderRadius: 16, padding: 20 }}>
+          <Text>Hello</Text>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+```
+
+The modal slides up over a dark backdrop. A press on the backdrop closes it, and so does the Android back button.
+
+## Change the animation
+
+Pass the name of an animation for each direction, and a duration in milliseconds:
+
+```tsx
+<Modal
+  isVisible={isVisible}
+  animationIn="bounceInUp"
+  animationOut="zoomOutDown"
+  animationInTiming={600}
+  animationOutTiming={400}
+>
+  {/* content */}
+</Modal>
+```
+
+The [animations page](/react-native-modal/docs/animations) lists the 62 names, and the [playground](/react-native-modal/playground) plays each one.
+
+## Follow the modal
+
+Four events tell you where the modal is:
+
+```tsx
+<Modal
+  isVisible={isVisible}
+  onModalWillShow={() => console.log('starts to show')}
+  onModalShow={() => console.log('shown')}
+  onModalWillHide={() => console.log('starts to hide')}
+  onModalHide={() => console.log('hidden')}
+>
+  {/* content */}
+</Modal>
+```
+
+`onModalHide` is the place to open a second modal, or to move to another screen, once the first one is gone.

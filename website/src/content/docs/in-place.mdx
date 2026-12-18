@@ -1,0 +1,33 @@
+---
+title: Render without a native modal
+description: Render the modal inside its parent, in place of above the whole app.
+group: Guides
+order: 4
+---
+
+By default the modal renders in a native `Modal`, above everything else. With `coverScreen` off, it renders where you put it.
+
+## Turn off coverScreen
+
+```tsx
+<View style={{ flex: 1 }}>
+  {/* the screen */}
+  <Modal isVisible={isVisible} coverScreen={false} onBackdropPress={() => setVisible(false)}>
+    {/* content */}
+  </Modal>
+</View>
+```
+
+The modal fills its parent, so the parent decides what the backdrop covers. Put the modal last in the parent to draw it over its siblings.
+
+## When to use it
+
+- To keep a tab bar or a header visible and usable while the modal is shown.
+- To show the modal inside a part of the screen, such as one pane of a tablet layout.
+- To show something else above the modal, such as a toast.
+
+## What changes
+
+- The Android back button still calls `onBackButtonPress`.
+- The props of the native modal have no effect: `statusBarTranslucent`, `navigationBarTranslucent`, `presentationStyle`, `supportedOrientations`, `hardwareAccelerated`, `onShow` and `onDismiss`.
+- `testID` goes to the container of the modal.

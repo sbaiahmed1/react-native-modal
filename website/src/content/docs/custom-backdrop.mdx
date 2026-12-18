@@ -1,0 +1,54 @@
+---
+title: Change the backdrop
+description: Set the color and the opacity of the backdrop, or replace it with your own element.
+group: Guides
+order: 5
+---
+
+The backdrop is the layer between the screen and the content of the modal.
+
+## Color and opacity
+
+```tsx
+<Modal isVisible={isVisible} backdropColor="#120f33" backdropOpacity={0.5}>
+  {/* content */}
+</Modal>
+```
+
+The backdrop fades from 0 to `backdropOpacity` in 300 milliseconds. `backdropTransitionInTiming` and `backdropTransitionOutTiming` change the two durations.
+
+## No backdrop
+
+```tsx
+<Modal isVisible={isVisible} hasBackdrop={false}>
+  {/* content */}
+</Modal>
+```
+
+Without a backdrop, touches outside the content reach the screen behind when the modal renders in place. In a native modal, they reach nothing.
+
+## Your own element
+
+Pass any element to `customBackdrop`. It fills the modal and fades to `backdropOpacity`:
+
+```tsx
+<Modal
+  isVisible={isVisible}
+  backdropOpacity={0.9}
+  customBackdrop={<Pressable style={{ flex: 1, backgroundColor: '#2f5bea' }} onPress={() => setVisible(false)} />}
+>
+  {/* content */}
+</Modal>
+```
+
+A custom backdrop handles its own presses, so `onBackdropPress` is not called.
+
+## A label for screen readers
+
+With `backdropAccessibilityLabel`, the backdrop becomes a button that screen readers announce:
+
+```tsx
+<Modal isVisible={isVisible} onBackdropPress={() => setVisible(false)} backdropAccessibilityLabel="Close">
+  {/* content */}
+</Modal>
+```

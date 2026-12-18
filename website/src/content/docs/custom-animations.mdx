@@ -1,0 +1,98 @@
+---
+title: Custom animations
+description: Write an animation as keyframes, with any style property and a named easing.
+group: Reference
+order: 2
+---
+
+A custom animation is an object of keyframes. Pass it to `animationIn` or `animationOut` in place of a name.
+
+## Keyframes
+
+Use `from` and `to`, and any number between `0` and `1` for the frames in between:
+
+```tsx
+<Modal
+  isVisible={isVisible}
+  animationIn={{
+    from: { opacity: 0, scale: 0.6, rotate: '-20deg' },
+    0.7: { scale: 1.05 },
+    to: { opacity: 1, scale: 1, rotate: '0deg' },
+  }}
+  animationOut={{ from: { opacity: 1 }, to: { opacity: 0 } }}
+>
+  {/* content */}
+</Modal>
+```
+
+- A keyframe takes any style property.
+- Write a transform as a plain key, such as `translateY: 100`, or in a `transform` array.
+- A property keeps the value of its first keyframe before it, and of its last keyframe after it.
+- A property set in one keyframe only keeps that value for the whole animation.
+
+An animation that changes something other than opacity, transforms, colors, border radii and shadows runs on the JS thread. Read [Keep animations smooth](/react-native-modal/docs/smooth-animations).
+
+## Easing
+
+`easing` applies to the whole animation. It is a function, or one of these 29 names:
+
+| Family | Names |
+| --- | --- |
+| CSS | `linear`, `ease`, `ease-in`, `ease-out`, `ease-in-out` |
+| Quad | `ease-in-quad`, `ease-out-quad`, `ease-in-out-quad` |
+| Cubic | `ease-in-cubic`, `ease-out-cubic`, `ease-in-out-cubic` |
+| Quart | `ease-in-quart`, `ease-out-quart`, `ease-in-out-quart` |
+| Quint | `ease-in-quint`, `ease-out-quint`, `ease-in-out-quint` |
+| Sine | `ease-in-sine`, `ease-out-sine`, `ease-in-out-sine` |
+| Expo | `ease-in-expo`, `ease-out-expo`, `ease-in-out-expo` |
+| Circ | `ease-in-circ`, `ease-out-circ`, `ease-in-out-circ` |
+| Back | `ease-in-back`, `ease-out-back`, `ease-in-out-back` |
+
+The default is `ease`.
+
+```tsx
+import { Easing } from 'react-native';
+
+<Modal
+  isVisible={isVisible}
+  animationIn={{ easing: 'ease-out-back', from: { translateY: 300 }, to: { translateY: 0 } }}
+  animationOut={{ easing: Easing.in(Easing.quad), from: { translateY: 0 }, to: { translateY: 300 } }}
+>
+  {/* content */}
+</Modal>;
+```
+
+## A style for the whole animation
+
+`style` applies while the animation is in use, without animating. A flip needs a perspective, for example:
+
+```tsx
+<Modal
+  isVisible={isVisible}
+  animationIn={{
+    style: { perspective: 400 },
+    from: { rotateY: '90deg', opacity: 0 },
+    to: { rotateY: '0deg', opacity: 1 },
+  }}
+>
+  {/* content */}
+</Modal>
+```
+
+## Keep the object stable
+
+Two objects with the same content count as the same animation, so an object written inline in JSX is fine. An easing function is compared by reference, so define it outside your component.
+
+## Types
+
+`CustomAnimation` is the type of the object, `EasingName` the type of the names, and `AnimatableStyle` the type of a keyframe:
+
+```tsx
+import type { CustomAnimation } from '@sbaiahmed/react-native-modal';
+
+const drop: CustomAnimation = {
+  easing: 'ease-out-back',
+  from: { translateY: -200, opacity: 0 },
+  to: { translateY: 0, opacity: 1 },
+};
+```

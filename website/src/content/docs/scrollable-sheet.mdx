@@ -1,0 +1,45 @@
+---
+title: Scroll inside a sheet
+description: Let a list scroll inside a modal that also closes with a swipe.
+group: Guides
+order: 2
+---
+
+A list and a swipe to close want the same gesture. The modal needs to know how far the list is scrolled to choose between them.
+
+## Tell the modal where the list is
+
+Keep the scroll offset in state, and give the modal a way to scroll the list:
+
+```tsx
+const scrollView = useRef<ScrollView>(null);
+const [scrollOffset, setScrollOffset] = useState(0);
+
+<Modal
+  isVisible={isVisible}
+  style={{ justifyContent: 'flex-end', margin: 0 }}
+  swipeDirection="down"
+  onSwipeComplete={() => setVisible(false)}
+  propagateSwipe
+  scrollTo={(position) => scrollView.current?.scrollTo(position)}
+  scrollOffset={scrollOffset}
+  scrollOffsetMax={400}
+>
+  <ScrollView
+    ref={scrollView}
+    scrollEventThrottle={16}
+    onScroll={(event) => setScrollOffset(event.nativeEvent.contentOffset.y)}
+  >
+    {/* items */}
+  </ScrollView>
+</Modal>;
+```
+
+`scrollOffsetMax` is the height of the content minus the height of the list.
+
+## What each swipe does
+
+- A swipe that starts on the list scrolls the list.
+- A swipe that starts outside the list closes the modal. Add a handle above the list to give people a place to swipe.
+
+For a horizontal list, set `scrollHorizontal`.

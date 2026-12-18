@@ -1,0 +1,20 @@
+---
+import FactTable from './FactTable.astro';
+
+const rows = [
+  { label: '62 animations', cells: ['Slides, fades, zooms, bounces, flips and more, each by name.'] },
+  { label: 'Your own keyframes', cells: ['Animates any style property, with 29 named easings.'] },
+  { label: 'Interruptible', cells: ['Turns around from where it is when you hide a modal that is still sliding in.'] },
+  { label: 'Swipe to close', cells: ['Follows the finger in any direction, with a scrollable sheet when you need one.'] },
+  { label: 'Keyboard avoidance', cells: ['Moves the content out of the way of the keyboard.'] },
+  { label: 'Smooth under load', cells: ['Runs on the native driver, away from your JavaScript.'] },
+  { label: 'No dependencies', cells: ['Builds on the `Animated` API of React Native, and works in Expo Go.'] },
+];
+---
+
+<section class="mx-auto mt-24 max-w-6xl px-5 sm:px-8">
+  <h2 class="font-display text-[clamp(32px,4.4vw,56px)] leading-none font-extrabold tracking-[-0.04em] text-ink">What it does</h2>
+  <div class="mt-8">
+    <FactTable name="features" head={['Feature', 'Description']} rows={rows} />
+  </div>
+</section>
