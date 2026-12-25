@@ -41,10 +41,24 @@ The animations, the swipes and the callbacks stay the same. These things differ:
 - `statusBarTranslucent`, `navigationBarTranslucent`, `presentationStyle`, `supportedOrientations`, `hardwareAccelerated` and `onOrientationChange` have no effect. The layer covers the area that your app draws in.
 - An alert, the `Modal` of React Native or a modal without `stackable` that opens from inside a stackable modal is shown above it.
 - The Android back button still calls `onBackButtonPress`.
+- A stackable modal belongs to the screen it's declared in. When a navigator takes that screen off the display, as a push in a native stack of `react-native-screens` does, the modal goes with it, and it's back when the screen is. A native modal does the same on Android. On iOS, it stays over the new screen.
+
+## With react-native-gesture-handler
+
+On Android, wrap the content of the modal in `GestureHandlerRootView`, with or without `stackable`. Gestures in the content don't start without it:
+
+```tsx
+<Modal isVisible={isVisible} stackable>
+  <GestureHandlerRootView style={{ flex: 0 }}>{/* content */}</GestureHandlerRootView>
+</Modal>
+```
+
+The root view fills its parent by default. With `flex: 0`, it takes the size of your content, and the modal places it as before.
+
+On iOS, the gestures work without the root view.
 
 ## On Android
 
-- A layer is on screen sooner than a native modal window. In one run on an emulator, in a debug build, a modal that replaced another was on screen 188 ms after it started to show in a native modal window, and 28 ms after with `stackable`.
 - Native modal windows are always above the layers. When a modal of the library without `stackable` is on screen, a stackable modal opens in a native modal window too, so that it's on top.
 - When the `Modal` of React Native is on screen, a stackable modal opens under it, unless it's declared inside it.
 - With `avoidKeyboard`, the modal adds the padding for the keyboard itself, as it does on iOS.

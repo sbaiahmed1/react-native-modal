@@ -88,7 +88,9 @@ export function Example() {
 ```
 
 The [example app](example/src) shows every feature, and has a playground to
-try each animation. Run it with `yarn example start`.
+try each animation. It also has a page with the modal inside a native stack
+of `react-native-screens`, with gestures of `react-native-gesture-handler` in
+its content. Run it with `yarn example start`.
 
 ## Migrating from react-native-modal
 
@@ -236,11 +238,6 @@ number of layers can be shown at once, and the last one to open is on top:
 Set `stackable` on every modal that can be on screen with another one. You
 can then also close one modal and open another in the same update.
 
-On Android, a layer is on screen sooner than a native modal window. In one
-run on an emulator, in a debug build, a modal that replaced another was on
-screen 188 ms after it started to show in a native modal window, and 28 ms
-after with `stackable`.
-
 `stackable` needs the native code of the library, on React Native 0.88.
 Rebuild your app after you install or update the library. The prop does
 nothing, and the modal is shown as before, in Expo Go, on the web, in an app
@@ -262,6 +259,16 @@ differ:
   inside it.
 - On Android, with `avoidKeyboard`, the modal adds the padding for the
   keyboard itself, as it does on iOS.
+- A stackable modal belongs to the screen it's declared in. When a navigator
+  takes that screen off the display, as a push in a native stack of
+  `react-native-screens` does, the modal goes with it, and it's back when the
+  screen is. A native modal does the same on Android. On iOS, it stays over
+  the new screen.
+
+With `react-native-gesture-handler` on Android, wrap the content of the modal
+in `GestureHandlerRootView`, with or without `stackable`. Gestures in the
+content don't start without it. The root view fills its parent by default:
+give it `style={{ flex: 0 }}` to keep the size of your content.
 
 ## Animations
 

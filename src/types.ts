@@ -224,10 +224,9 @@ export interface ModalProps extends Omit<ViewProps, 'children' | 'style'> {
   /**
    * Show the modal in a layer of the library over the whole app, instead of
    * a native modal window. Several modals can then be shown at once, one on
-   * top of the other, which a native modal window does not allow on iOS. On
-   * Android the modal no longer waits for a window to open. It needs the
-   * native code of the library: without it, and with `coverScreen={false}`,
-   * the prop changes nothing. Defaults to `false`.
+   * top of the other, which a native modal window does not allow on iOS. It
+   * needs the native code of the library: without it, and with
+   * `coverScreen={false}`, the prop changes nothing. Defaults to `false`.
    */
   stackable?: boolean;
   /** Move the content out of the way of the keyboard. Defaults to `false`. */
