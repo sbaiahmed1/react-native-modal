@@ -12,6 +12,7 @@ import {
 import Modal from '@sbaiahmed1/react-native-modal';
 import type { AnimationName, ModalProps } from '@sbaiahmed1/react-native-modal';
 
+import { block } from './benchmark';
 import { Button, Card, colors, styles as ui } from './ui';
 
 export type DemoId =
@@ -145,6 +146,7 @@ export function Demos({
   onClose,
   onLifecycle,
   slow,
+  freeze,
   playground,
   reel,
 }: {
@@ -153,11 +155,17 @@ export function Demos({
   onLifecycle: (event: string) => void;
   /** Slow motion makes it possible to look at the frames of an animation. */
   slow: boolean;
+  /**
+   * Blocks the JS thread for four seconds, just after a modal starts to open
+   * and just after a swipe starts.
+   */
+  freeze: boolean;
   playground: PlaygroundSettings;
   reel: ReelStep;
 }) {
   const [scrollOffset, setScrollOffset] = useState(0);
   const scrollView = useRef<ComponentRef<typeof ScrollView>>(null);
+  const frozen = useRef(false);
 
   const timing = (animationIn = 300, animationOut = 300) => ({
     animationInTiming: animationIn * (slow ? 10 : 1),
@@ -175,10 +183,27 @@ export function Demos({
     backdropAccessibilityLabel: 'Close',
     backdropTestID: 'backdrop',
     ...timing(),
-    onModalWillShow: () => onLifecycle('willShow'),
+    onModalWillShow: () => {
+      onLifecycle('willShow');
+      if (freeze) {
+        // As soon as this effect is over: before the native modal can
+        // tell JavaScript that it is on screen.
+        setTimeout(() => block(4000), 0);
+      }
+    },
     onModalShow: () => onLifecycle('show'),
     onModalWillHide: () => onLifecycle('willHide'),
     onModalHide: () => onLifecycle('hide'),
+    onSwipeStart: () => {
+      frozen.current = false;
+    },
+    onSwipeMove: () => {
+      if (freeze && !frozen.current) {
+        frozen.current = true;
+        // After the first move has reached the UI thread.
+        setTimeout(() => block(4000), 50);
+      }
+    },
   });
 
   return (

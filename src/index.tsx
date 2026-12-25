@@ -2,6 +2,7 @@ import { ReactNativeModal } from './Modal';
 
 export { ReactNativeModal };
 export { ANIMATION_NAMES } from './animations';
+export { setNativeEngine } from './native';
 export type {
   AnimatableStyle,
   AnimationEvent,

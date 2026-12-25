@@ -52,7 +52,7 @@ Requirements:
 
 - React Native 0.74 or later. The library is tested on React Native 0.88.
 - iOS, Android and web.
-- No native code: it works in Expo Go.
+- It works in Expo Go and on the web, where it runs without its native code.
 
 ## Quick start
 
@@ -274,6 +274,44 @@ the default slide drew every frame on the native driver, and about 77% of
 them with `useNativeDriver={false}`. The measure is the number of frames
 drawn over ten open and close cycles, read with `dumpsys gfxinfo`, in Expo Go
 with a production bundle.
+
+### Native engine
+
+The library has native code for iOS and Android. In an app that is built
+with it, native code plays the entrance and the exit of a modal, and follows
+a swipe:
+
+- Native code works out where the content is on every frame and sets it on
+  the view. JavaScript only says which animation to play.
+- On iOS, the system plays the entrance and the exit outside your app. The
+  modal keeps moving while the main thread of your app is busy.
+- On Android, the entrance starts as soon as the modal is on screen, without
+  waiting for your JavaScript.
+- On both platforms, the content stays under the finger during a swipe while
+  your JavaScript is busy.
+
+The animations, the props and the callbacks stay the same. Two things differ:
+
+- `onSwipeMove` is called after the content has moved, so a view that you
+  move from it trails the content.
+- React Native's `Animated` plays an animation that changes a color, and any
+  animation of a modal whose `style` has a percentage or an `Animated` value
+  in its `transform` or `opacity`. It looks the same, and it waits while the
+  main thread is busy.
+
+Rebuild your app after you install or update the library. Native code places
+the content itself on React Native 0.88, the version it is tested on. On a
+later version, `Animated` places it. Without the native code, the modal
+animates and swipes in JavaScript: in Expo Go, on the web, and in an app that
+was built before the update.
+
+To turn the native code off:
+
+```tsx
+import { setNativeEngine } from '@sbaiahmed1/react-native-modal';
+
+setNativeEngine(false);
+```
 
 ## Props
 

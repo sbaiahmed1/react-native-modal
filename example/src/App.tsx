@@ -6,13 +6,27 @@ import {
   useState,
 } from 'react';
 import type { Ref } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ANIMATION_NAMES } from '@sbaiahmed1/react-native-modal';
+import {
+  NativeModules,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {
+  ANIMATION_NAMES,
+  setNativeEngine,
+} from '@sbaiahmed1/react-native-modal';
 
 import { BENCHMARKED, Demos, REEL, SECTIONS } from './Demos';
 import type { DemoId, PlaygroundSettings } from './Demos';
 import { useBenchmark, useBusyThread } from './benchmark';
 import { Button, Chips, Row, Section, SwitchRow, colors } from './ui';
+
+// The native code of the library is only in a development build. In Expo Go
+// and on the web the modal animates and swipes in JavaScript.
+const hasNativeCode = NativeModules.SbaiahmedModal != null;
 
 // The attention animations, such as "tada", work in both directions.
 const IN_NAMES = ANIMATION_NAMES.filter((name) => !name.includes('Out'));
@@ -45,6 +59,8 @@ export default function App() {
   const [slow, setSlow] = useState(false);
   const [benchmarking, setBenchmarking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [native, setNative] = useState(hasNativeCode);
+  const [freeze, setFreeze] = useState(false);
   const [playground, setPlayground] = useState<PlaygroundSettings>({
     animationIn: 'bounceInUp',
     animationOut: 'zoomOutDown',
@@ -176,6 +192,27 @@ export default function App() {
             title="Busy JS thread"
             value={busy}
           />
+          <SwitchRow
+            note={
+              hasNativeCode
+                ? 'Native code animates the modal and follows swipes'
+                : 'Not in this build: it needs a development build'
+            }
+            onValueChange={(value) => {
+              setNativeEngine(value);
+              setNative(value && hasNativeCode);
+            }}
+            testID="native-engine"
+            title="Native engine"
+            value={native}
+          />
+          <SwitchRow
+            note="Blocks the JS thread for 4 s when a modal opens or is swiped"
+            onValueChange={setFreeze}
+            testID="freeze"
+            title="Freeze JS"
+            value={freeze}
+          />
           <View style={styles.inset}>
             <Button
               label="Run all benchmarks"
@@ -207,6 +244,7 @@ export default function App() {
 
       <Demos
         onClose={close}
+        freeze={freeze}
         onLifecycle={record}
         open={open}
         playground={playground}
