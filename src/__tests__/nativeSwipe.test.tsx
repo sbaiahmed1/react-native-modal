@@ -6,6 +6,7 @@ import {
   it,
   jest,
 } from '@jest/globals';
+import { useLayoutEffect } from 'react';
 import { act, render, screen } from '@testing-library/react-native';
 import {
   DeviceEventEmitter,
@@ -484,6 +485,63 @@ describe('native swipe', () => {
     await finger.move({ x: 100, y: 320 }, 2);
     expect(valuesSetOn(offset!.tag)).toEqual([50, 80, 100, 120]);
     expect(calls).toEqual(['begin', 'end']);
+  });
+
+  it('puts the values of a swipe back while the content is still there', async () => {
+    const { driver } = fakeDriver({ left: { offset: 180, shown: 0.8 } });
+    setNativeDriver(driver);
+    // When a view goes away, React Native reads its native values, and
+    // writes what it read into JavaScript a moment later. A value that is
+    // only set back after that gets the end of the swipe again, and the
+    // modal opens there the next time. So: what is set, and is the content
+    // still on screen then?
+    let mounted = false;
+    const Content = () => {
+      useLayoutEffect(() => {
+        mounted = true;
+        return () => {
+          mounted = false;
+        };
+      }, []);
+      return content;
+    };
+    const writes: { tag: number; value: number; mounted: boolean }[] = [];
+    native.setAnimatedNodeValue!.mockImplementation((tag, value) => {
+      writes.push({ tag, value, mounted });
+    });
+
+    const tree = (isVisible: boolean) => (
+      <Modal isVisible={isVisible} swipeDirection="down">
+        <Content />
+      </Modal>
+    );
+    const view = await render(tree(true));
+    await advance(SETTLE);
+    await verify();
+
+    const finger = touch({ x: 100, y: 200 });
+    await finger.down();
+    await finger.move({ x: 100, y: 250 });
+    await finger.move({ x: 100, y: 380 });
+    await finger.up();
+    const [offset, shown] = attached();
+    // The swipe left the content 180 points down, and the owner hides it.
+    expect(writes.filter(({ tag }) => tag === offset!.tag).at(-1)).toEqual({
+      tag: offset!.tag,
+      value: 180,
+      mounted: true,
+    });
+    await view.rerender(tree(false));
+    await advance(SETTLE);
+    expect(screen.queryByText('content')).toBeNull();
+
+    const lastWhileMounted = (tag: number) =>
+      writes.filter((write) => write.tag === tag && write.mounted).at(-1)
+        ?.value;
+    expect(lastWhileMounted(offset!.tag)).toBe(0);
+    expect(lastWhileMounted(shown!.tag)).toBe(1);
+
+    native.setAnimatedNodeValue!.mockReset();
   });
 
   it('takes the swipe back when the modal is removed', async () => {

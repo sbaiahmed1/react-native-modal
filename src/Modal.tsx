@@ -726,6 +726,20 @@ export function ReactNativeModal(props: ModalProps) {
     let timeout: ReturnType<typeof setTimeout> | null = null;
     let watchdog: ReturnType<typeof setTimeout> | null = null;
 
+    // The end of the entrance or of the exit. After an exit, the values of
+    // a swipe go back to rest here, while the content is still there. When
+    // a view goes away, React Native reads its native values and writes
+    // them into JavaScript a moment later: values set back after that would
+    // get the end of the swipe again, and the modal would open there.
+    const settled = () => {
+      if (!entering) {
+        endNativeSwipe(activeNativeSwipe);
+        pan.setValue({ x: 0, y: 0 });
+        swipeDim.setValue(1);
+      }
+      dispatch({ type: 'settled' });
+    };
+
     // How far to go, and for how long. An interrupted animation is shorter,
     // in proportion to the time the one before it ran.
     const plan = (elapsedMs: number, playedNatively: boolean) => {
@@ -783,7 +797,7 @@ export function ReactNativeModal(props: ModalProps) {
       ]);
       animation.start(({ finished }) => {
         if (finished && !cancelled) {
-          dispatch({ type: 'settled' });
+          settled();
         }
       });
     };
@@ -833,7 +847,7 @@ export function ReactNativeModal(props: ModalProps) {
         // JavaScript learns where native code left the values.
         progress.setValue(to);
         backdropProgress.setValue(to);
-        dispatch({ type: 'settled' });
+        settled();
       };
       timeline.play(
         tag,
