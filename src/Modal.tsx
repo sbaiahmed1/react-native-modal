@@ -409,6 +409,13 @@ export function ReactNativeModal(props: ModalProps) {
   if (hidden && layerSize !== null) {
     setLayerSize(null);
   }
+  // Whether the layer has left the screen while the modal is shown. It
+  // leaves with the screen that the modal is declared in, when a navigator
+  // takes that screen off the display.
+  const [layerAway, setLayerAway] = useState(false);
+  if (hidden && layerAway) {
+    setLayerAway(false);
+  }
 
   // The gesture handlers and the animation callbacks outlive a render, so
   // they read the current props and state from here.
@@ -662,6 +669,12 @@ export function ReactNativeModal(props: ModalProps) {
   // native modal.
   const onLayerSize = useCallback((event: LayerSizeEvent) => {
     const { width: layerWidth, height: layerHeight } = event.nativeEvent;
+    // Native code says 0 by 0 when the layer leaves the screen.
+    if (layerWidth <= 0 || layerHeight <= 0) {
+      setLayerAway(true);
+      return;
+    }
+    setLayerAway(false);
     setLayerSize((size) =>
       size && size.width === layerWidth && size.height === layerHeight
         ? size
@@ -976,8 +989,12 @@ export function ReactNativeModal(props: ModalProps) {
 
   // The native modal reports the back button itself. In place and in a
   // layer, listen for it.
+  // A layer that has left the screen with its screen does not take the
+  // press: it belongs to what is shown.
   const listensToBack =
-    (!coverScreen || layered) && phase !== 'hidden' && Platform.OS !== 'web';
+    (!coverScreen || (layered && !layerAway)) &&
+    phase !== 'hidden' &&
+    Platform.OS !== 'web';
   useEffect(() => {
     if (!listensToBack) {
       return;

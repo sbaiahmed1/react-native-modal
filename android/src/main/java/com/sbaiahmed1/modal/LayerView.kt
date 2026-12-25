@@ -1,6 +1,8 @@
 package com.sbaiahmed1.modal
 
 import android.annotation.SuppressLint
+import android.os.Handler
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -68,17 +70,45 @@ internal class LayerView(private val reactContext: ThemedReactContext) : ViewGro
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
-    attach()
+    follow()
   }
 
   override fun onDetachedFromWindow() {
     super.onDetachedFromWindow()
-    detach()
+    follow()
+  }
+
+  private val handler = Handler(Looper.getMainLooper())
+  private var following = false
+  // Whether React Native is done with the view.
+  private var dropped = false
+  private val followNow = Runnable {
+    following = false
+    if (isAttachedToWindow && !dropped) attach() else detach()
   }
 
   // The container follows the view: it is on top of the window of the view
   // while the view is in one, and nowhere otherwise. A container that stayed
   // behind would take every touch of the app.
+  //
+  // It follows a moment later, never from inside the calls above. Android
+  // makes them while it adds, removes or draws the views around this one,
+  // for example when a navigator takes a screen away, and a view that
+  // leaves the window in the middle of that crashes the app.
+  private fun follow() {
+    if (!following) {
+      following = true
+      handler.post(followNow)
+    }
+  }
+
+  // React Native is done with the view. It can still be in the window for a
+  // moment, when React Native removes the views around it in one go.
+  fun drop() {
+    dropped = true
+    follow()
+  }
+
   private fun attach() {
     val root = rootView as? ViewGroup ?: return
     // The area that the app itself draws in. It leaves out the system bars
@@ -97,17 +127,27 @@ internal class LayerView(private val reactContext: ThemedReactContext) : ViewGro
       ),
     )
     LayerStack.add(area, container)
+    // A container that comes back keeps its size, and Android does not say
+    // it again. JavaScript has to learn that the layer is on screen again.
+    if (container.width > 0 && container.height > 0) {
+      reportSize(container.width, container.height)
+    }
   }
 
-  fun detach() {
+  private fun detach() {
     val area = target ?: return
     target = null
     area.removeView(container)
     LayerStack.remove(area, container)
+    // The modal is still shown for JavaScript: it learns that its layer has
+    // left the screen.
+    if (!dropped) {
+      reportSize(0, 0)
+    }
   }
 
   // Tells JavaScript that the layer is on screen, and how large the area
-  // that it covers is.
+  // that it covers is. 0 by 0 says that it has left the screen.
   fun reportSize(width: Int, height: Int) {
     val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(reactContext, id) ?: return
     dispatcher.dispatchEvent(

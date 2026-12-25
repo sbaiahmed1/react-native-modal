@@ -13,7 +13,8 @@ type SizeEvent = Readonly<{
 export interface NativeProps extends ViewProps {
   /**
    * Called when the layer is on screen, with the size of the area it covers,
-   * and again when that size changes.
+   * and again when that size changes. Called with 0 by 0 when the layer
+   * leaves the screen while its view is still mounted.
    */
   onSize?: CodegenTypes.DirectEventHandler<SizeEvent>;
 }

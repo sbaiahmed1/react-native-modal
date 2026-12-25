@@ -22,7 +22,7 @@ internal class LayerManager :
 
   override fun onDropViewInstance(view: LayerView) {
     super.onDropViewInstance(view)
-    view.detach()
+    view.drop()
   }
 
   override fun getExportedCustomDirectEventTypeConstants(): MutableMap<String, Any> =

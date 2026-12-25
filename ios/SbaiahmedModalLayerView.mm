@@ -2,7 +2,9 @@
 
 #import "SbaiahmedModalLayerRoot.h"
 
+#import <React/RCTSurfaceProtocol.h>
 #import <React/RCTSurfaceTouchHandler.h>
+#import <React/RCTSurfaceView.h>
 #import <react/renderer/components/SbaiahmedModalSpec/EventEmitters.h>
 #import <react/renderer/components/SbaiahmedModalSpec/Props.h>
 #import <react/renderer/components/SbaiahmedModalSpec/RCTComponentViewHelpers.h>
@@ -14,7 +16,14 @@ using namespace facebook::react;
 // The view on top of the window that holds the content of one modal. Like the
 // view of a native modal, it takes every touch: nothing under it can be
 // pressed while it is there.
-@interface SbaiahmedModalLayerContainer : UIView
+//
+// It is a surface view of React Native, without a surface. Libraries that
+// take part in touches, react-native-gesture-handler for one, look above
+// their views for a view of that class, and for the touch handler of React
+// Native on it. That is how a gesture of theirs cancels the touch that
+// JavaScript is following. For them, this view is what the view of a native
+// modal is: where the touches of its content start.
+@interface SbaiahmedModalLayerContainer : RCTSurfaceView
 
 @property (nonatomic, copy, nullable) void (^onSize)(CGSize size);
 // The view that stays where the modal is declared.
@@ -25,6 +34,12 @@ using namespace facebook::react;
 @implementation SbaiahmedModalLayerContainer {
   CGSize _lastSize;
   BOOL _sized;
+}
+
+- (instancetype)init
+{
+  id<RCTSurfaceProtocol> none = nil;
+  return [super initWithSurface:none];
 }
 
 - (void)layoutSubviews
@@ -99,7 +114,7 @@ using namespace facebook::react;
     static const auto defaultProps = std::make_shared<const SbaiahmedModalLayerProps>();
     _props = defaultProps;
 
-    _container = [[SbaiahmedModalLayerContainer alloc] initWithFrame:CGRectZero];
+    _container = [SbaiahmedModalLayerContainer new];
     _container.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     // A screen reader stays inside the modal, as it does in a native one.
     _container.accessibilityViewIsModal = YES;
@@ -159,6 +174,12 @@ using namespace facebook::react;
   [_container forgetSize];
   _hasPendingSize = NO;
   UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, nil);
+  // If the view is still mounted, the modal is still shown for JavaScript:
+  // it learns that its layer has left the screen. 0 by 0 says so.
+  if (_eventEmitter != nullptr) {
+    auto emitter = std::static_pointer_cast<const SbaiahmedModalLayerEventEmitter>(_eventEmitter);
+    emitter->onSize({.width = 0, .height = 0});
+  }
 }
 
 - (void)reportSize:(CGSize)size

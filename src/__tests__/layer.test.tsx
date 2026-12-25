@@ -373,6 +373,38 @@ describe('stackable', () => {
     version.mockRestore();
   });
 
+  it('leaves the back button alone while its layer is off the screen', async () => {
+    setNativeDriver(driverWith(true));
+    const remove = jest.fn();
+    const listen = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockReturnValue({ remove });
+    await render(
+      <Modal
+        isVisible
+        stackable
+        useNativeDriver={false}
+        onBackButtonPress={() => {}}
+      >
+        {content}
+      </Modal>
+    );
+    await size(400, 800);
+    expect(listen).toHaveBeenCalledTimes(1);
+    expect(remove).not.toHaveBeenCalled();
+
+    // A navigator takes the screen of the modal away, and the layer goes
+    // with it: native code says 0 by 0. The press is for what is shown.
+    await size(0, 0);
+    expect(remove).toHaveBeenCalledTimes(1);
+    // The content keeps its size for when the layer is back.
+    expect(JSON.stringify(screen.toJSON())).toContain('"width":400');
+
+    await size(400, 800);
+    expect(listen).toHaveBeenCalledTimes(2);
+    listen.mockRestore();
+  });
+
   it('only changes the way it is shown while it is hidden', async () => {
     setNativeDriver(driverWith(true));
     const tree = (isVisible: boolean, stackable: boolean) => (
