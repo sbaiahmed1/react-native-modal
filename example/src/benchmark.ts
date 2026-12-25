@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
 
+/** Keeps the JS thread busy for a while, without a pause. */
+export const block = (ms: number) => {
+  const end = performance.now() + ms;
+  while (performance.now() < end) {
+    // Busy on purpose.
+  }
+};
+
 /**
  * Keeps the JS thread occupied 60% of the time, like an app that is
  * rendering or parsing while a modal animates.

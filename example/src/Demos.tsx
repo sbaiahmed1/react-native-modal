@@ -12,6 +12,7 @@ import {
 import Modal from '@sbaiahmed1/react-native-modal';
 import type { AnimationName, ModalProps } from '@sbaiahmed1/react-native-modal';
 
+import { block } from './benchmark';
 import { Button, Card, colors, styles as ui } from './ui';
 
 export type DemoId =
@@ -20,6 +21,7 @@ export type DemoId =
   | 'default'
   | 'backdrop'
   | 'inPlace'
+  | 'stack'
   | 'sheet'
   | 'scroll'
   | 'sides'
@@ -45,6 +47,7 @@ export const SECTIONS: { title: string; note?: string; demos: Demo[] }[] = [
       { id: 'default', title: 'Default', note: 'Slides up, centered card' },
       { id: 'backdrop', title: 'Custom backdrop', note: 'Any element' },
       { id: 'inPlace', title: 'In place', note: 'coverScreen={false}' },
+      { id: 'stack', title: 'Stacked', note: 'A modal on top of a modal' },
     ],
   },
   {
@@ -145,6 +148,8 @@ export function Demos({
   onClose,
   onLifecycle,
   slow,
+  freeze,
+  stackable,
   playground,
   reel,
 }: {
@@ -153,11 +158,27 @@ export function Demos({
   onLifecycle: (event: string) => void;
   /** Slow motion makes it possible to look at the frames of an animation. */
   slow: boolean;
+  /**
+   * Blocks the JS thread for four seconds, just after a modal starts to open
+   * and just after a swipe starts.
+   */
+  freeze: boolean;
+  /**
+   * Shows every modal in a layer of the library, where React Native would
+   * open a native modal window.
+   */
+  stackable: boolean;
   playground: PlaygroundSettings;
   reel: ReelStep;
 }) {
   const [scrollOffset, setScrollOffset] = useState(0);
   const scrollView = useRef<ComponentRef<typeof ScrollView>>(null);
+  const frozen = useRef(false);
+  // The second modal of the "Stacked" demo.
+  const [second, setSecond] = useState(false);
+  if (open !== 'stack' && second) {
+    setSecond(false);
+  }
 
   const timing = (animationIn = 300, animationOut = 300) => ({
     animationInTiming: animationIn * (slow ? 10 : 1),
@@ -174,11 +195,29 @@ export function Demos({
     onBackButtonPress: onClose,
     backdropAccessibilityLabel: 'Close',
     backdropTestID: 'backdrop',
+    stackable,
     ...timing(),
-    onModalWillShow: () => onLifecycle('willShow'),
+    onModalWillShow: () => {
+      onLifecycle('willShow');
+      if (freeze) {
+        // As soon as this effect is over: before the native modal can
+        // tell JavaScript that it is on screen.
+        setTimeout(() => block(4000), 0);
+      }
+    },
     onModalShow: () => onLifecycle('show'),
     onModalWillHide: () => onLifecycle('willHide'),
     onModalHide: () => onLifecycle('hide'),
+    onSwipeStart: () => {
+      frozen.current = false;
+    },
+    onSwipeMove: () => {
+      if (freeze && !frozen.current) {
+        frozen.current = true;
+        // After the first move has reached the UI thread.
+        setTimeout(() => block(4000), 50);
+      }
+    },
   });
 
   return (
@@ -216,6 +255,34 @@ export function Demos({
       <Modal {...common('default')}>
         <Card title="Default modal" onClose={onClose}>
           <Text style={ui.text}>Tap the backdrop or the button.</Text>
+        </Card>
+      </Modal>
+
+      <Modal {...common('stack')} stackable>
+        <Card title="First modal" onClose={onClose}>
+          <Text style={ui.text}>
+            With stackable, a second modal can open on top of this one. On iOS,
+            two native modal windows cannot.
+          </Text>
+          <Button
+            label="Open a second modal"
+            onPress={() => setSecond(true)}
+            testID="open-second"
+          />
+        </Card>
+      </Modal>
+      <Modal
+        {...common('stack')}
+        animationIn="zoomIn"
+        animationOut="zoomOut"
+        isVisible={open === 'stack' && second}
+        onBackButtonPress={() => setSecond(false)}
+        onBackdropPress={() => setSecond(false)}
+        stackable
+        style={styles.second}
+      >
+        <Card title="Second modal" onClose={() => setSecond(false)}>
+          <Text style={ui.text}>Both modals are shown at once.</Text>
         </Card>
       </Modal>
 
@@ -429,6 +496,10 @@ export function Demos({
 }
 
 const styles = StyleSheet.create({
+  // Narrower than the first modal, which stays visible around it.
+  second: {
+    margin: 48,
+  },
   // One white card, and the name of the animation as large as it fits.
   reel: {
     backgroundColor: colors.surface,

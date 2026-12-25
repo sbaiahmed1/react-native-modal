@@ -88,7 +88,7 @@ const TRANSFORMS: readonly string[] = [
   'translateY',
 ];
 
-const isTransform = (property: string) => TRANSFORMS.includes(property);
+export const isTransform = (property: string) => TRANSFORMS.includes(property);
 
 // What the native driver animates, besides transforms, on every supported
 // React Native version. Layout properties are not part of it.

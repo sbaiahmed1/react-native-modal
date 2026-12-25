@@ -38,6 +38,7 @@
 | **Interruptible**      | A modal that hides while it slides in reverses from where it is.   |
 | **Swipe to close**     | Swipe in any direction, with a scrollable sheet when you need one. |
 | **Keyboard avoidance** | The content moves out of the way of the keyboard.                  |
+| **Modals on modals**   | With `stackable`, a second modal opens over the first, on iOS too. |
 | **Smooth under load**  | Animations run on the native driver, away from your JavaScript.    |
 | **No dependencies**    | Everything is built on the `Animated` API of React Native.         |
 | **Drop-in**            | The props of `react-native-modal` work as they are.                |
@@ -52,7 +53,7 @@ Requirements:
 
 - React Native 0.74 or later. The library is tested on React Native 0.88.
 - iOS, Android and web.
-- No native code: it works in Expo Go.
+- It works in Expo Go and on the web, where it runs without its native code.
 
 ## Quick start
 
@@ -87,7 +88,9 @@ export function Example() {
 ```
 
 The [example app](example/src) shows every feature, and has a playground to
-try each animation. Run it with `yarn example start`.
+try each animation. It also has a page with the modal inside a native stack
+of `react-native-screens`, with gestures of `react-native-gesture-handler` in
+its content. Run it with `yarn example start`.
 
 ## Migrating from react-native-modal
 
@@ -214,6 +217,59 @@ Render the modal in place, inside its parent, instead of above the whole app:
 </Modal>
 ```
 
+### A modal on top of a modal
+
+On iOS, a second modal doesn't appear while a first one is shown, unless it's
+declared inside the first one. React Native shows each modal in a native
+modal window, and iOS shows one such window at a time.
+
+With `stackable`, the modal is shown in a layer over the app instead. Any
+number of layers can be shown at once, and the last one to open is on top:
+
+```tsx
+<Modal isVisible={isListVisible} stackable>
+  {/* content */}
+</Modal>
+<Modal isVisible={isConfirmVisible} stackable>
+  {/* content */}
+</Modal>
+```
+
+Set `stackable` on every modal that can be on screen with another one. You
+can then also close one modal and open another in the same update.
+
+`stackable` needs the native code of the library, on React Native 0.88.
+Rebuild your app after you install or update the library. The prop does
+nothing, and the modal is shown as before, in Expo Go, on the web, in an app
+that was built before the update, on another version of React Native, after
+`setNativeEngine(false)` and with `coverScreen={false}`.
+
+The animations, the swipes and the callbacks stay the same. These things
+differ:
+
+- `statusBarTranslucent`, `navigationBarTranslucent`, `presentationStyle`,
+  `supportedOrientations`, `hardwareAccelerated` and `onOrientationChange`
+  have no effect. The layer covers the area that your app draws in.
+- An alert, the `Modal` of React Native or a modal without `stackable` that
+  opens from inside a stackable modal is shown above it.
+- On Android, native modal windows are always above the layers. When a modal
+  of the library without `stackable` is on screen, a stackable modal opens in
+  a native modal window too, so that it's on top. When the `Modal` of React
+  Native is on screen, a stackable modal opens under it, unless it's declared
+  inside it.
+- On Android, with `avoidKeyboard`, the modal adds the padding for the
+  keyboard itself, as it does on iOS.
+- A stackable modal belongs to the screen it's declared in. When a navigator
+  takes that screen off the display, as a push in a native stack of
+  `react-native-screens` does, the modal goes with it, and it's back when the
+  screen is. A native modal does the same on Android. On iOS, it stays over
+  the new screen.
+
+With `react-native-gesture-handler` on Android, wrap the content of the modal
+in `GestureHandlerRootView`, with or without `stackable`. Gestures in the
+content don't start without it. The root view fills its parent by default:
+give it `style={{ flex: 0 }}` to keep the size of your content.
+
 ## Animations
 
 The 62 animation names are the ones of `react-native-animatable`, with the
@@ -275,6 +331,44 @@ them with `useNativeDriver={false}`. The measure is the number of frames
 drawn over ten open and close cycles, read with `dumpsys gfxinfo`, in Expo Go
 with a production bundle.
 
+### Native engine
+
+The library has native code for iOS and Android. In an app that is built
+with it, native code plays the entrance and the exit of a modal, and follows
+a swipe:
+
+- Native code works out where the content is on every frame and sets it on
+  the view. JavaScript only says which animation to play.
+- On iOS, the system plays the entrance and the exit outside your app. The
+  modal keeps moving while the main thread of your app is busy.
+- On Android, the entrance starts as soon as the modal is on screen, without
+  waiting for your JavaScript.
+- On both platforms, the content stays under the finger during a swipe while
+  your JavaScript is busy.
+
+The animations, the props and the callbacks stay the same. Two things differ:
+
+- `onSwipeMove` is called after the content has moved, so a view that you
+  move from it trails the content.
+- React Native's `Animated` plays an animation that changes a color, and any
+  animation of a modal whose `style` has a percentage or an `Animated` value
+  in its `transform` or `opacity`. It looks the same, and it waits while the
+  main thread is busy.
+
+Rebuild your app after you install or update the library. Native code places
+the content itself on React Native 0.88, the version it is tested on. On a
+later version, `Animated` places it. Without the native code, the modal
+animates and swipes in JavaScript: in Expo Go, on the web, and in an app that
+was built before the update.
+
+To turn the native code off:
+
+```tsx
+import { setNativeEngine } from '@sbaiahmed1/react-native-modal';
+
+setNativeEngine(false);
+```
+
 ## Props
 
 Only `isVisible` and `children` are required. Select a group to open it.
@@ -288,6 +382,7 @@ Only `isVisible` and `children` are required. Select a group to open it.
 | `children`                    | `ReactNode` | required    | Sets the content of the modal.                                                                                  |
 | `style`                       | `ViewStyle` |             | Styles the content container, which fills the screen, centers its children and has a margin of 5% of the width. |
 | `coverScreen`                 | `boolean`   | `true`      | Renders the modal above the whole app. With `false`, the modal renders in place and fills its parent.           |
+| `stackable`                   | `boolean`   | `false`     | Shows the modal in a layer over the app, so that several modals can be shown at once.                           |
 | `avoidKeyboard`               | `boolean`   | `false`     | Moves the content out of the way of the keyboard.                                                               |
 | `testID`                      | `string`    |             | Sets the test ID of the modal.                                                                                  |
 | `deviceWidth`, `deviceHeight` | `number`    | window size | Override the size used for the margin and for the distance of the slides.                                       |

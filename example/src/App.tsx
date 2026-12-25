@@ -6,13 +6,28 @@ import {
   useState,
 } from 'react';
 import type { Ref } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ANIMATION_NAMES } from '@sbaiahmed1/react-native-modal';
+import {
+  NativeModules,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {
+  ANIMATION_NAMES,
+  setNativeEngine,
+} from '@sbaiahmed1/react-native-modal';
 
 import { BENCHMARKED, Demos, REEL, SECTIONS } from './Demos';
+import { Integrations } from './Integrations';
 import type { DemoId, PlaygroundSettings } from './Demos';
 import { useBenchmark, useBusyThread } from './benchmark';
 import { Button, Chips, Row, Section, SwitchRow, colors } from './ui';
+
+// The native code of the library is only in a development build. In Expo Go
+// and on the web the modal animates and swipes in JavaScript.
+const hasNativeCode = NativeModules.SbaiahmedModal != null;
 
 // The attention animations, such as "tada", work in both directions.
 const IN_NAMES = ANIMATION_NAMES.filter((name) => !name.includes('Out'));
@@ -45,6 +60,11 @@ export default function App() {
   const [slow, setSlow] = useState(false);
   const [benchmarking, setBenchmarking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [native, setNative] = useState(hasNativeCode);
+  const [freeze, setFreeze] = useState(false);
+  const [stackable, setStackable] = useState(false);
+  // The page with a native stack and gestures, shown in place of this one.
+  const [integrations, setIntegrations] = useState(false);
   const [playground, setPlayground] = useState<PlaygroundSettings>({
     animationIn: 'bounceInUp',
     animationOut: 'zoomOutDown',
@@ -77,150 +97,209 @@ export default function App() {
     [benchmarking]
   );
 
+  const leaveIntegrations = useCallback(() => setIntegrations(false), []);
+
   return (
-    <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={styles.heading}>
-          react-native-modal
-        </Text>
-        <Text style={styles.subtitle}>
-          An animated modal with {ANIMATION_NAMES.length} animations, swipes and
-          keyboard avoidance.
-        </Text>
-        <LifecycleLog ref={log} />
+    <View style={styles.root}>
+      {/* The page stays mounted under the other one, to keep its place. */}
+      <View style={[styles.screen, integrations && styles.hidden]}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text accessibilityRole="header" style={styles.heading}>
+            react-native-modal
+          </Text>
+          <Text style={styles.subtitle}>
+            An animated modal with {ANIMATION_NAMES.length} animations, swipes
+            and keyboard avoidance.
+          </Text>
+          <LifecycleLog ref={log} />
 
-        <Section
-          title="Playground"
-          note="Pick any animation for each direction."
-        >
-          <Chips
-            label="In"
-            onSelect={(animationIn) =>
-              setPlayground((settings) => ({ ...settings, animationIn }))
-            }
-            selected={playground.animationIn}
-            testID="in"
-            values={IN_NAMES}
-          />
-          <Chips
-            label="Out"
-            onSelect={(animationOut) =>
-              setPlayground((settings) => ({ ...settings, animationOut }))
-            }
-            selected={playground.animationOut}
-            testID="out"
-            values={OUT_NAMES}
-          />
-          <Chips
-            label="Duration in ms"
-            onSelect={(duration) =>
-              setPlayground((settings) => ({ ...settings, duration }))
-            }
-            selected={playground.duration}
-            testID="duration"
-            values={DURATIONS}
-          />
-          <View style={styles.inset}>
-            <Button
-              label="Show the modal"
-              onPress={() => openDemo('playground')}
-              testID="open-playground"
+          <Section
+            title="Playground"
+            note="Pick any animation for each direction."
+          >
+            <Chips
+              label="In"
+              onSelect={(animationIn) =>
+                setPlayground((settings) => ({ ...settings, animationIn }))
+              }
+              selected={playground.animationIn}
+              testID="in"
+              values={IN_NAMES}
             />
-            <Button
-              label="Play the showreel"
-              onPress={playReel}
-              quiet
-              testID="reel"
+            <Chips
+              label="Out"
+              onSelect={(animationOut) =>
+                setPlayground((settings) => ({ ...settings, animationOut }))
+              }
+              selected={playground.animationOut}
+              testID="out"
+              values={OUT_NAMES}
             />
-          </View>
-        </Section>
-
-        {SECTIONS.map(({ title, note, demos }) => (
-          <Section key={title} note={note} title={title}>
-            {demos.map((demo, index) => (
-              <Row
-                key={demo.id}
-                first={index === 0}
-                id={demo.id}
-                note={demo.note}
-                onPress={openDemo as (id: string) => void}
-                title={demo.title}
+            <Chips
+              label="Duration in ms"
+              onSelect={(duration) =>
+                setPlayground((settings) => ({ ...settings, duration }))
+              }
+              selected={playground.duration}
+              testID="duration"
+              values={DURATIONS}
+            />
+            <View style={styles.inset}>
+              <Button
+                label="Show the modal"
+                onPress={() => openDemo('playground')}
+                testID="open-playground"
               />
-            ))}
+              <Button
+                label="Play the showreel"
+                onPress={playReel}
+                quiet
+                testID="reel"
+              />
+            </View>
           </Section>
-        ))}
 
-        <Section
-          title="Developer tools"
-          note="For looking at an animation frame by frame, and for measuring."
-        >
-          <SwitchRow
-            first
-            note="Every animation takes ten times longer"
-            onValueChange={setSlow}
-            testID="slow"
-            title="Slow motion"
-            value={slow}
-          />
-          <SwitchRow
-            note="A row then opens and closes its modal ten times"
-            onValueChange={setBenchmarking}
-            testID="benchmark"
-            title="Benchmark mode"
-            value={benchmarking}
-          />
-          <SwitchRow
-            note="Blocks the JS thread 60% of the time"
-            onValueChange={setBusy}
-            testID="busy"
-            title="Busy JS thread"
-            value={busy}
-          />
-          <View style={styles.inset}>
-            <Button
-              label="Run all benchmarks"
-              onPress={() => benchmark.runAll(BENCHMARKED)}
-              quiet
-              testID="benchmark-all"
+          {SECTIONS.map(({ title, note, demos }) => (
+            <Section key={title} note={note} title={title}>
+              {demos.map((demo, index) => (
+                <Row
+                  key={demo.id}
+                  first={index === 0}
+                  id={demo.id}
+                  note={demo.note}
+                  onPress={openDemo as (id: string) => void}
+                  title={demo.title}
+                />
+              ))}
+            </Section>
+          ))}
+
+          <Section
+            title="With other libraries"
+            note="The modal next to navigation and gestures."
+          >
+            <Row
+              first
+              id="integrations"
+              note="react-native-screens and react-native-gesture-handler"
+              onPress={() => setIntegrations(true)}
+              title="Navigation and gestures"
             />
-            <Button
-              label="Stress: toggle 6 times fast"
-              onPress={() => {
-                [0, 60, 120, 180, 240, 300].forEach((delay, index) =>
-                  setTimeout(
-                    () => setOpen(index % 2 === 0 ? 'default' : null),
-                    delay
-                  )
-                );
+          </Section>
+
+          <Section
+            title="Developer tools"
+            note="For looking at an animation frame by frame, and for measuring."
+          >
+            <SwitchRow
+              first
+              note="Every animation takes ten times longer"
+              onValueChange={setSlow}
+              testID="slow"
+              title="Slow motion"
+              value={slow}
+            />
+            <SwitchRow
+              note="A row then opens and closes its modal ten times"
+              onValueChange={setBenchmarking}
+              testID="benchmark"
+              title="Benchmark mode"
+              value={benchmarking}
+            />
+            <SwitchRow
+              note="Blocks the JS thread 60% of the time"
+              onValueChange={setBusy}
+              testID="busy"
+              title="Busy JS thread"
+              value={busy}
+            />
+            <SwitchRow
+              note={
+                hasNativeCode
+                  ? 'Native code animates the modal and follows swipes'
+                  : 'Not in this build: it needs a development build'
+              }
+              onValueChange={(value) => {
+                setNativeEngine(value);
+                setNative(value && hasNativeCode);
               }}
-              quiet
-              testID="stress"
+              testID="native-engine"
+              title="Native engine"
+              value={native}
             />
-            {benchmark.result ? (
-              <Text style={styles.result} testID="result">
-                {benchmark.result}
-              </Text>
-            ) : null}
-          </View>
-        </Section>
-      </ScrollView>
+            <SwitchRow
+              note={
+                hasNativeCode
+                  ? 'Shows every modal in a layer of the library, not in a native modal window'
+                  : 'Not in this build: it needs a development build'
+              }
+              onValueChange={setStackable}
+              testID="stackable"
+              title="Stackable"
+              value={stackable}
+            />
+            <SwitchRow
+              note="Blocks the JS thread for 4 s when a modal opens or is swiped"
+              onValueChange={setFreeze}
+              testID="freeze"
+              title="Freeze JS"
+              value={freeze}
+            />
+            <View style={styles.inset}>
+              <Button
+                label="Run all benchmarks"
+                onPress={() => benchmark.runAll(BENCHMARKED)}
+                quiet
+                testID="benchmark-all"
+              />
+              <Button
+                label="Stress: toggle 6 times fast"
+                onPress={() => {
+                  [0, 60, 120, 180, 240, 300].forEach((delay, index) =>
+                    setTimeout(
+                      () => setOpen(index % 2 === 0 ? 'default' : null),
+                      delay
+                    )
+                  );
+                }}
+                quiet
+                testID="stress"
+              />
+              {benchmark.result ? (
+                <Text style={styles.result} testID="result">
+                  {benchmark.result}
+                </Text>
+              ) : null}
+            </View>
+          </Section>
+        </ScrollView>
 
-      <Demos
-        onClose={close}
-        onLifecycle={record}
-        open={open}
-        playground={playground}
-        reel={REEL[reelStep]!}
-        slow={slow}
-      />
+        <Demos
+          onClose={close}
+          freeze={freeze}
+          stackable={stackable}
+          onLifecycle={record}
+          open={open}
+          playground={playground}
+          reel={REEL[reelStep]!}
+          slow={slow}
+        />
+      </View>
+      {integrations ? <Integrations onExit={leaveIntegrations} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  hidden: {
+    display: 'none',
   },
   content: {
     paddingHorizontal: 16,

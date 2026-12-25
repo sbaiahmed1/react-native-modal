@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -6,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { ComponentRef, Ref, RefObject } from 'react';
 import {
   Animated,
   BackHandler,
@@ -16,6 +18,7 @@ import {
   Pressable,
   StyleSheet,
   View,
+  findNodeHandle,
   useWindowDimensions,
 } from 'react-native';
 import type {
@@ -32,6 +35,24 @@ import {
   swipeOutAnimation,
 } from './animations';
 import type { AnimationKind } from './animations';
+import { Layer as WindowLayer } from './Layer';
+import type { LayerSizeEvent } from './Layer';
+import {
+  canPose,
+  endNativeSwipeProbe,
+  flushNative,
+  getNativeDriver,
+  hasLayer,
+  isNativeVerified,
+  probeNativeSwipe,
+  reportUndelivered,
+  reportUnwritten,
+  syncValue,
+  verifyNative,
+} from './native';
+import type { NativeDriver } from './native';
+import { encodeProgram, poseStyle, sameProgram, toProgram } from './pose';
+import type { PoseProgram } from './pose';
 import type {
   Direction,
   ModalProps,
@@ -91,11 +112,33 @@ const initState = (isVisible: boolean): State => ({
   swipeOut: null,
 });
 
+// How many modals of the library are in a native modal window right now. On
+// Android such a window is over the window of the app, and a layer is in the
+// window of the app: a layer that opened now would be under it.
+let nativeModalsShown = 0;
+
 // How long to wait for the native modal to report that it is on screen
 // before starting the entrance anyway.
 const PRESENTATION_TIMEOUT = 150;
 
+// How long after the time a native entrance or exit should take the modal
+// stops waiting for it, and puts the content where it should end.
+const NATIVE_PLAY_GRACE = 1000;
+
 const DEFAULT_ORIENTATIONS: Orientation[] = ['portrait', 'landscape'];
+
+// An easing as React Native gives it to its native driver: one value per
+// frame, 60 times a second.
+const FRAME_DURATION = 1000 / 60;
+const sampleEasing = (easing: (value: number) => number, duration: number) => {
+  const frames: number[] = [];
+  const count = Math.round(duration / FRAME_DURATION);
+  for (let frame = 0; frame < count; frame++) {
+    frames.push(easing(frame / count));
+  }
+  frames.push(easing(1));
+  return frames;
+};
 
 // A value that has been driven natively must stay native, so the animated
 // values and the driver that runs them are made together.
@@ -121,6 +164,81 @@ const swipingDirection = ({ dx, dy }: PanResponderGestureState): Direction => {
   return dy > 0 ? 'down' : 'up';
 };
 
+type ContentView = ComponentRef<typeof View>;
+
+type NativeSwipeOptions = Parameters<NativeDriver['begin']>[1];
+
+// A swipe that native code takes part in.
+type NativeSwipe = {
+  driver: NativeDriver;
+  tag: number;
+  options: NativeSwipeOptions;
+  detach: () => void;
+  // Whether native code moves the content. Otherwise JavaScript moves it,
+  // and native code only moves a value that nothing shows, to check that
+  // its events arrive.
+  follows: boolean;
+  axis: Animated.Value;
+  // The dimming of the backdrop, if native code moves it too.
+  dim: Animated.Value | null;
+  // What JavaScript would have set at the last move.
+  offset: number;
+  shown: number;
+  // Whether JavaScript has set the values since native code began.
+  flushed: boolean;
+};
+
+// While native code moves a value, JavaScript listens to it. React Native
+// then tells JavaScript where the value is, so that a render during the
+// swipe does not put the content back where JavaScript last set it.
+const listenTo = (value: Animated.Value | null) => {
+  const id = value?.addListener(() => {});
+  return () => {
+    if (id != null) {
+      value?.removeListener(id);
+    }
+  };
+};
+
+// A render during the swipe can still move the content, when it changes the
+// size of the content. Native code then sends the position again.
+const refreshNativeSwipe = (active: RefObject<NativeSwipe | null>) => {
+  const swipe = active.current;
+  if (!swipe?.follows || !swipe.flushed) {
+    return;
+  }
+  try {
+    swipe.driver.begin(swipe.tag, swipe.options);
+  } catch {
+    // The swipe ends as usual.
+  }
+};
+
+// Takes the swipe back from native code, and leaves JavaScript and native
+// code with the same values.
+const endNativeSwipe = (active: RefObject<NativeSwipe | null>) => {
+  const swipe = active.current;
+  if (!swipe) {
+    return;
+  }
+  active.current = null;
+  let last: ReturnType<NativeDriver['end']> = null;
+  try {
+    last = swipe.driver.end(swipe.tag);
+  } catch {
+    // The values below are then the ones of JavaScript.
+  }
+  // Before any animation starts on the values: an event that arrives later
+  // would stop it.
+  swipe.detach();
+  if (!swipe.follows) {
+    endNativeSwipeProbe(last !== null);
+    return;
+  }
+  swipe.axis.setValue(last ? last.offset : swipe.offset);
+  swipe.dim?.setValue(last ? last.shown : swipe.shown);
+};
+
 const useStableAnimation = (animation: SupportedAnimation) => {
   const [stable, setStable] = useState(animation);
   if (stable === animation) {
@@ -131,6 +249,25 @@ const useStableAnimation = (animation: SupportedAnimation) => {
   }
   setStable(animation);
   return animation;
+};
+
+// A program built from an inline style is a new object on every render.
+// Keeping the first of equal programs keeps the effects that read it quiet.
+const useStableProgram = (program: PoseProgram | null) => {
+  const [stable, setStable] = useState(program);
+  if (sameProgram(stable, program)) {
+    return stable;
+  }
+  setStable(program);
+  return program;
+};
+
+// The styles of an animation that are neither its opacity nor its
+// transform. In an animation that native code plays, none of them moves.
+const restOf = (style: { [property: string]: unknown }) => {
+  const rest = { ...style };
+  delete rest.opacity;
+  return rest;
 };
 
 export function ReactNativeModal(props: ModalProps) {
@@ -152,6 +289,7 @@ export function ReactNativeModal(props: ModalProps) {
     backdropAccessibilityLabel,
     backdropTestID,
     coverScreen = true,
+    stackable = false,
     avoidKeyboard = false,
     onModalWillShow,
     onModalShow,
@@ -235,9 +373,58 @@ export function ReactNativeModal(props: ModalProps) {
   } = values;
   const hidden = phase === 'hidden';
 
+  // With `stackable`, the modal is shown in a layer of the library over the
+  // app, where React Native would open a native modal window. iOS only shows
+  // one such window at a time. Like the drivers, this can only change while
+  // nothing is on screen.
+  const wantsLayer =
+    stackable &&
+    coverScreen &&
+    WindowLayer !== null &&
+    hasLayer() &&
+    // Under a native modal window on Android, a layer would not be seen. The
+    // modal opens in a native window of its own there, as without the prop.
+    !(Platform.OS === 'android' && nativeModalsShown > 0);
+  const [layered, setLayered] = useState(wantsLayer);
+  if (hidden && layered !== wantsLayer) {
+    setLayered(wantsLayer);
+  }
+  const inNativeModal = coverScreen && !layered && !hidden;
+  useEffect(() => {
+    if (!inNativeModal) {
+      return;
+    }
+    nativeModalsShown += 1;
+    return () => {
+      nativeModalsShown -= 1;
+    };
+  }, [inNativeModal]);
+  // The size of the area that the layer covers, once native code has said.
+  const [layerSize, setLayerSize] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+  // Each opening has a new layer, which says its size again. The app can
+  // have turned in between.
+  if (hidden && layerSize !== null) {
+    setLayerSize(null);
+  }
+  // Whether the layer has left the screen while the modal is shown. It
+  // leaves with the screen that the modal is declared in, when a navigator
+  // takes that screen off the display.
+  const [layerAway, setLayerAway] = useState(false);
+  if (hidden && layerAway) {
+    setLayerAway(false);
+  }
+
   // The gesture handlers and the animation callbacks outlive a render, so
   // they read the current props and state from here.
   const latest = useRef({
+    native: null as NativeDriver | null,
+    program: null as PoseProgram | null,
+    layered: false,
+    onShow,
+    onDismiss,
     isVisible,
     phase,
     values,
@@ -269,6 +456,11 @@ export function ReactNativeModal(props: ModalProps) {
   });
   useLayoutEffect(() => {
     latest.current = {
+      native: nativeSwipe,
+      program,
+      layered,
+      onShow,
+      onDismiss,
       isVisible,
       phase,
       values,
@@ -330,6 +522,122 @@ export function ReactNativeModal(props: ModalProps) {
   // answers `onSwipeComplete` by hiding the modal.
   const completedSwipe = useRef<Direction | null>(null);
 
+  // The native code of the modal, when the app has it. It plays the entrance
+  // and the exit, and follows a swipe once JavaScript has claimed the touch.
+  // It needs the native driver, and like the drivers it can only change
+  // while nothing is on screen.
+  const wantsNative =
+    wantsNativeDriver && Platform.OS !== 'web' ? getNativeDriver() : null;
+  const [native, setNative] = useState(wantsNative);
+  if (hidden && native !== wantsNative) {
+    setNative(wantsNative);
+  }
+  // The backdrop fades with the content, so both have to be native.
+  const nativeTimeline = native && backdropDriver ? native : null;
+  const nativeSwipe = swipeDirection ? native : null;
+
+  // Native code can also place the content itself: it works out the opacity
+  // and the transform on every frame, instead of moving a value that React
+  // Native's Animated turns into a style. Only one of them may set the
+  // transform of a view, so the offset of a swipe then moves to the view
+  // around the content. Like the drivers, this is chosen while nothing is on
+  // screen.
+  const wantsEngine =
+    nativeTimeline && canPose(nativeTimeline) ? nativeTimeline : null;
+  const [engine, setEngine] = useState(wantsEngine);
+  if (hidden && engine !== wantsEngine) {
+    setEngine(wantsEngine);
+  }
+  // Set when native code could not place the content of this opening.
+  const [poseOff, setPoseOff] = useState(false);
+  if (hidden && poseOff) {
+    setPoseOff(false);
+  }
+  const { transform: userTransform, ...userStyle } =
+    StyleSheet.flatten(style) ?? {};
+  // What native code plays. It is null for an animation that it cannot play,
+  // such as one that changes a color: Animated then plays that one.
+  const program = useStableProgram(
+    engine && !poseOff && !hidden
+      ? toProgram(resolved, kind, userTransform, userStyle.opacity)
+      : null
+  );
+  const posed = program !== null;
+  const contentView = useRef<ContentView | null>(null);
+  const backdropView = useRef<ContentView | null>(null);
+  // The tag of the content, while its values follow the native timeline.
+  const timelineTag = useRef<number | null>(null);
+  // Whether native code plays the entrance and the exit of this opening.
+  const plays = useRef<'native' | 'javascript' | null>(null);
+  const activeNativeSwipe = useRef<NativeSwipe | null>(null);
+  // The content only gets this ref for native code. It keeps the ref that
+  // the owner may have given.
+  const ownerRef = (viewProps as { ref?: Ref<ContentView> }).ref;
+  const setContentView = useCallback(
+    (view: ContentView | null) => {
+      contentView.current = view;
+      if (typeof ownerRef === 'function') {
+        const cleanup = ownerRef(view);
+        return typeof cleanup === 'function'
+          ? () => {
+              contentView.current = null;
+              cleanup();
+            }
+          : undefined;
+      }
+      if (ownerRef) {
+        (ownerRef as { current: ContentView | null }).current = view;
+      }
+      return undefined;
+    },
+    [ownerRef]
+  );
+  useLayoutEffect(() => {
+    refreshNativeSwipe(activeNativeSwipe);
+  });
+
+  // Checks, once per app, that native code can move animated values.
+  useEffect(() => {
+    if (native) {
+      verifyNative();
+    }
+  }, [native]);
+
+  // Native code moves the progress of the content and of the backdrop
+  // through an event. A layout effect, so that it runs before the effect
+  // that starts the entrance.
+  useLayoutEffect(() => {
+    const view = contentView.current;
+    if (!nativeTimeline || hidden || !view) {
+      return;
+    }
+    const tag = findNodeHandle(view);
+    if (tag == null) {
+      return;
+    }
+    const attached = Animated.attachNativeEvent(
+      view,
+      nativeTimeline.progressEvent,
+      [
+        {
+          nativeEvent: {
+            progress,
+            backdrop: backdropProgress,
+            sync: syncValue(),
+          },
+        },
+      ],
+      undefined
+    );
+    flushNative();
+    timelineTag.current = tag;
+    return () => {
+      timelineTag.current = null;
+      nativeTimeline.stop(tag, true);
+      attached.detach();
+    };
+  }, [nativeTimeline, hidden, progress, backdropProgress]);
+
   useEffect(() => {
     if (isVisible) {
       dispatch({ type: 'show' });
@@ -344,10 +652,43 @@ export function ReactNativeModal(props: ModalProps) {
   const announced = useRef<Phase>('hidden');
   // An estimate of where `progress` is, to shorten an interrupted animation
   // in proportion to the distance left.
-  const motion = useRef({ from: 0, to: 0, startedAt: 0, duration: 0 });
+  const motion = useRef({
+    from: 0,
+    to: 0,
+    startedAt: 0,
+    duration: 0,
+    // Whether native code played it, and knows when it began to move.
+    native: false,
+  });
   // Whether the native modal is on screen, and what to run once it is.
   const presented = useRef(false);
   const whenPresented = useRef<(() => void) | null>(null);
+
+  // Native code says that the layer is on screen, and how large the area
+  // that it covers is. The first time, this is what `onShow` is for a
+  // native modal.
+  const onLayerSize = useCallback((event: LayerSizeEvent) => {
+    const { width: layerWidth, height: layerHeight } = event.nativeEvent;
+    // Native code says 0 by 0 when the layer leaves the screen.
+    if (layerWidth <= 0 || layerHeight <= 0) {
+      setLayerAway(true);
+      return;
+    }
+    setLayerAway(false);
+    setLayerSize((size) =>
+      size && size.width === layerWidth && size.height === layerHeight
+        ? size
+        : { width: layerWidth, height: layerHeight }
+    );
+    if (!presented.current) {
+      presented.current = true;
+      whenPresented.current?.();
+      // The event of a native modal carries nothing. This one has the size.
+      latest.current.onShow?.(
+        event as unknown as Parameters<NonNullable<ModalProps['onShow']>>[0]
+      );
+    }
+  }, []);
 
   useEffect(() => {
     const changed = announced.current !== phase;
@@ -361,10 +702,25 @@ export function ReactNativeModal(props: ModalProps) {
     }
     if (phase === 'hidden') {
       presented.current = false;
+      plays.current = null;
+      // The next opening starts from nothing: native code has forgotten the
+      // content that was removed, and its time with it.
+      motion.current = {
+        from: 0,
+        to: 0,
+        startedAt: 0,
+        duration: 0,
+        native: false,
+      };
+      endNativeSwipe(activeNativeSwipe);
       pan.setValue({ x: 0, y: 0 });
       swipeDim.setValue(1);
       if (changed) {
         latest.current.onModalHide?.();
+        // React Native calls this for its native modal, on iOS only.
+        if (latest.current.layered && Platform.OS === 'ios') {
+          latest.current.onDismiss?.();
+        }
       }
       return;
     }
@@ -381,6 +737,49 @@ export function ReactNativeModal(props: ModalProps) {
     let cancelled = false;
     let animation: Animated.CompositeAnimation | null = null;
     let timeout: ReturnType<typeof setTimeout> | null = null;
+    let watchdog: ReturnType<typeof setTimeout> | null = null;
+
+    // The end of the entrance or of the exit. After an exit, the values of
+    // a swipe go back to rest here, while the content is still there. When
+    // a view goes away, React Native reads its native values and writes
+    // them into JavaScript a moment later: values set back after that would
+    // get the end of the swipe again, and the modal would open there.
+    const settled = () => {
+      if (!entering) {
+        endNativeSwipe(activeNativeSwipe);
+        pan.setValue({ x: 0, y: 0 });
+        swipeDim.setValue(1);
+      }
+      dispatch({ type: 'settled' });
+    };
+
+    // How far to go, and for how long. An interrupted animation is shorter,
+    // in proportion to the time the one before it ran.
+    const plan = (elapsedMs: number, playedNatively: boolean) => {
+      const last = motion.current;
+      const elapsed =
+        last.duration > 0 ? clamp01(elapsedMs / last.duration) : 1;
+      const from = last.from + (last.to - last.from) * elapsed;
+      const to = entering ? 1 : 0;
+      const distance = Math.abs(to - from);
+      const options = latest.current;
+      const duration =
+        distance *
+        (entering ? options.animationInTiming : options.animationOutTiming);
+      const backdropDuration =
+        distance *
+        (entering
+          ? options.backdropTransitionInTiming
+          : options.backdropTransitionOutTiming);
+      motion.current = {
+        from,
+        to,
+        startedAt: Date.now(),
+        duration,
+        native: playedNatively,
+      };
+      return { to, duration, backdropDuration };
+    };
 
     const start = () => {
       if (cancelled || animation) {
@@ -391,19 +790,10 @@ export function ReactNativeModal(props: ModalProps) {
         clearTimeout(timeout);
       }
 
-      const now = Date.now();
-      const last = motion.current;
-      const elapsed =
-        last.duration > 0 ? clamp01((now - last.startedAt) / last.duration) : 1;
-      const from = last.from + (last.to - last.from) * elapsed;
-      const to = entering ? 1 : 0;
-      const distance = Math.abs(to - from);
-      const options = latest.current;
-      const duration =
-        distance *
-        (entering ? options.animationInTiming : options.animationOutTiming);
-      motion.current = { from, to, startedAt: now, duration };
-
+      const { to, duration, backdropDuration } = plan(
+        Date.now() - motion.current.startedAt,
+        false
+      );
       animation = Animated.parallel([
         Animated.timing(progress, {
           toValue: to,
@@ -413,30 +803,128 @@ export function ReactNativeModal(props: ModalProps) {
         }),
         Animated.timing(backdropProgress, {
           toValue: to,
-          duration:
-            distance *
-            (entering
-              ? options.backdropTransitionInTiming
-              : options.backdropTransitionOutTiming),
+          duration: backdropDuration,
           easing: DEFAULT_EASING,
           useNativeDriver: backdropDriver,
         }),
       ]);
       animation.start(({ finished }) => {
         if (finished && !cancelled) {
-          dispatch({ type: 'settled' });
+          settled();
         }
       });
     };
 
     // Presenting the native modal takes a few frames. Starting the entrance
     // before it is on screen would skip the beginning of the animation.
-    if (
+    const waits =
       entering &&
       latest.current.coverScreen &&
       Platform.OS !== 'web' &&
-      !presented.current
-    ) {
+      !presented.current;
+
+    // Native code plays the whole of an opening, or none of it: it only
+    // knows where the content is if it put it there.
+    const tag = timelineTag.current;
+    if (plays.current === null) {
+      plays.current =
+        nativeTimeline && tag != null && isNativeVerified()
+          ? 'native'
+          : 'javascript';
+    }
+    const timeline =
+      plays.current === 'native' && tag != null ? nativeTimeline : null;
+
+    if (posed && !(timeline && tag != null)) {
+      // Native code does not play this opening after all. The content gets
+      // its animated style back, and this effect runs again.
+      setPoseOff(true);
+    } else if (timeline && tag != null) {
+      // Native code waits for the modal to be on screen by itself, starts,
+      // and ends without waiting for JavaScript.
+      const last = motion.current;
+      // Native code knows when the play before this one began to move. If
+      // it has forgotten the view, the clock of JavaScript is the next best.
+      const moving = last.native ? timeline.elapsed(tag) : null;
+      const { to, duration, backdropDuration } = plan(
+        moving ?? Date.now() - last.startedAt,
+        true
+      );
+      let ended = false;
+      const settle = () => {
+        ended = true;
+        if (watchdog) {
+          clearTimeout(watchdog);
+          watchdog = null;
+        }
+        // JavaScript learns where native code left the values.
+        progress.setValue(to);
+        backdropProgress.setValue(to);
+        settled();
+      };
+      timeline.play(
+        tag,
+        {
+          from: entering ? 0 : 1,
+          to,
+          duration,
+          frames: sampleEasing(easing.current, duration),
+          backdropDuration,
+          backdropFrames: sampleEasing(DEFAULT_EASING, backdropDuration),
+          wait: waits ? PRESENTATION_TIMEOUT : null,
+          program:
+            posed && latest.current.program
+              ? encodeProgram(latest.current.program)
+              : null,
+          backdropTag: posed
+            ? (findNodeHandle(backdropView.current) ?? null)
+            : null,
+        },
+        (result) => {
+          if (cancelled || ended) {
+            return;
+          }
+          if (result === 'finished') {
+            settle();
+          } else if (result === 'undelivered' || result === 'unwritten') {
+            ended = true;
+            if (watchdog) {
+              clearTimeout(watchdog);
+              watchdog = null;
+            }
+            if (result === 'undelivered') {
+              // Nothing moved: JavaScript animates this opening after all.
+              reportUndelivered();
+              plays.current = 'javascript';
+              motion.current.native = false;
+            } else {
+              // Native code still keeps the time. Animated places the
+              // content.
+              reportUnwritten();
+            }
+            if (posed) {
+              // The content gets its animated style back, and this effect
+              // runs again.
+              setPoseOff(true);
+            } else {
+              start();
+            }
+          }
+        }
+      );
+      // If native code never answers, the modal still ends where it should.
+      watchdog = setTimeout(
+        () => {
+          if (!cancelled && !ended) {
+            timeline.stop(tag, false);
+            settle();
+          }
+        },
+        Math.max(duration, backdropDuration) +
+          (waits ? PRESENTATION_TIMEOUT : 0) +
+          NATIVE_PLAY_GRACE
+      );
+    } else if (waits) {
       whenPresented.current = start;
       timeout = setTimeout(start, PRESENTATION_TIMEOUT);
     } else {
@@ -449,17 +937,36 @@ export function ReactNativeModal(props: ModalProps) {
       if (timeout) {
         clearTimeout(timeout);
       }
+      if (watchdog) {
+        clearTimeout(watchdog);
+        watchdog = null;
+      }
+      if (timeline && tag != null) {
+        timeline.stop(tag, false);
+      }
       animation?.stop();
     };
   }, [
     phase,
     nativeDriver,
     backdropDriver,
+    nativeTimeline,
+    posed,
     progress,
     backdropProgress,
     pan,
     swipeDim,
   ]);
+
+  // While the modal is shown, a change of the owner's style, or of the size
+  // of the window, changes where the content rests. Native code is the one
+  // that sets it.
+  useLayoutEffect(() => {
+    const tag = timelineTag.current;
+    if (phase === 'visible' && engine && program && tag != null) {
+      engine.pose(tag, encodeProgram(program), 1);
+    }
+  }, [phase, engine, program]);
 
   // A modal that is removed while it is shown cannot animate out, but its
   // owner still learns that it is gone.
@@ -480,9 +987,14 @@ export function ReactNativeModal(props: ModalProps) {
     };
   }, []);
 
-  // The native modal reports the back button itself. In place, listen for it.
+  // The native modal reports the back button itself. In place and in a
+  // layer, listen for it.
+  // A layer that has left the screen with its screen does not take the
+  // press: it belongs to what is shown.
   const listensToBack =
-    !coverScreen && phase !== 'hidden' && Platform.OS !== 'web';
+    (!coverScreen || (layered && !layerAway)) &&
+    phase !== 'hidden' &&
+    Platform.OS !== 'web';
   useEffect(() => {
     if (!listensToBack) {
       return;
@@ -501,8 +1013,27 @@ export function ReactNativeModal(props: ModalProps) {
     return () => subscription.remove();
   }, [listensToBack]);
 
+  // Native code watches the touches on the content from before a swipe
+  // starts: it cannot join a touch that is already down.
+  useEffect(() => {
+    if (!nativeSwipe || hidden) {
+      return;
+    }
+    const tag = findNodeHandle(contentView.current);
+    if (tag == null) {
+      return;
+    }
+    nativeSwipe.watch(tag);
+    return () => {
+      endNativeSwipe(activeNativeSwipe);
+      nativeSwipe.unwatch(tag);
+    };
+  }, [nativeSwipe, hidden]);
+
   const [panResponder] = useState(() => {
     let direction: Direction | null = null;
+    // Whether native code was asked to follow the touch that is down.
+    let asked = false;
 
     const allows = (candidate: Direction) => {
       const allowed = latest.current.swipeDirection;
@@ -570,6 +1101,98 @@ export function ReactNativeModal(props: ModalProps) {
         : propagate;
     };
 
+    // Asks native code to follow the touch. It writes the same numbers as
+    // JavaScript would, to the same values, without waiting for JavaScript.
+    const startNativeSwipe = (
+      event: GestureResponderEvent,
+      gestureState: PanResponderGestureState,
+      axis: Animated.Value
+    ) => {
+      const options = latest.current;
+      // The driver of this opening, unless it was turned off since.
+      const driver =
+        options.native && options.native === getNativeDriver()
+          ? options.native
+          : null;
+      const view = contentView.current;
+      if (
+        !driver ||
+        !view ||
+        !direction ||
+        !options.values.nativeDriver ||
+        gestureState.numberActiveTouches !== 1
+      ) {
+        return;
+      }
+      let tag: number | null = null;
+      let began = false;
+      try {
+        tag = findNodeHandle(view) ?? null;
+        const swipeOptions: NativeSwipeOptions = {
+          direction,
+          x0: gestureState.x0,
+          y0: gestureState.y0,
+          width: options.width,
+          height: options.height,
+          timestamp: event.nativeEvent.timestamp,
+        };
+        if (tag == null || !driver.begin(tag, swipeOptions)) {
+          return;
+        }
+        began = true;
+        const follows = isNativeVerified();
+        const dim =
+          follows && options.values.backdropDriver
+            ? options.values.swipeDim
+            : null;
+        let detach: () => void;
+        if (follows) {
+          const attached = Animated.attachNativeEvent(
+            view,
+            driver.swipeEvent,
+            [
+              {
+                nativeEvent: dim
+                  ? { offset: axis, shown: dim }
+                  : { offset: axis },
+              },
+            ],
+            undefined
+          );
+          const stopListeningToAxis = listenTo(axis);
+          const stopListeningToDim = listenTo(dim);
+          detach = () => {
+            attached.detach();
+            stopListeningToAxis();
+            stopListeningToDim();
+          };
+        } else {
+          detach = probeNativeSwipe(view, driver.swipeEvent);
+        }
+        activeNativeSwipe.current = {
+          driver,
+          tag,
+          options: swipeOptions,
+          detach,
+          follows,
+          axis,
+          dim,
+          offset: 0,
+          shown: 1,
+          flushed: false,
+        };
+      } catch {
+        // JavaScript follows this touch, as it does without native code.
+        if (began && tag != null) {
+          try {
+            driver.end(tag);
+          } catch {
+            // Nothing more to undo.
+          }
+        }
+      }
+    };
+
     const settleBack = () => {
       const current = latest.current.values;
       Animated.parallel([
@@ -615,6 +1238,10 @@ export function ReactNativeModal(props: ModalProps) {
         direction = null;
         return true;
       },
+      onPanResponderGrant: () => {
+        endNativeSwipe(activeNativeSwipe);
+        asked = false;
+      },
       onMoveShouldSetPanResponder: (event, gestureState) => {
         const options = latest.current;
         if (!options.swipeDirection || options.phase !== 'visible') {
@@ -633,7 +1260,7 @@ export function ReactNativeModal(props: ModalProps) {
         }
         return moved;
       },
-      onPanResponderMove: (_event, gestureState) => {
+      onPanResponderMove: (event, gestureState) => {
         const options = latest.current;
         if (!direction) {
           if (gestureState.dx === 0 && gestureState.dy === 0) {
@@ -645,11 +1272,36 @@ export function ReactNativeModal(props: ModalProps) {
         if (isAllowed(gestureState)) {
           const shown = 1 - clamp01(travelled(gestureState));
           const current = options.values;
-          current.swipeDim.setValue(shown);
-          if (direction === 'left' || direction === 'right') {
-            current.pan.x.setValue(gestureState.dx);
+          const horizontal = direction === 'left' || direction === 'right';
+          const axis = horizontal ? current.pan.x : current.pan.y;
+          const offset = horizontal ? gestureState.dx : gestureState.dy;
+
+          if (gestureState.numberActiveTouches !== 1) {
+            // Native code follows one finger only.
+            endNativeSwipe(activeNativeSwipe);
+          }
+          if (!asked) {
+            asked = true;
+            startNativeSwipe(event, gestureState, axis);
+          }
+          const followed = activeNativeSwipe.current;
+          if (followed) {
+            followed.offset = offset;
+            followed.shown = shown;
+          }
+          if (followed?.follows && followed.flushed) {
+            // Native code moves the content.
+            if (!followed.dim) {
+              current.swipeDim.setValue(shown);
+            }
           } else {
-            current.pan.y.setValue(gestureState.dy);
+            current.swipeDim.setValue(shown);
+            axis.setValue(offset);
+            if (followed) {
+              // The first move is still set from here: the event that
+              // native code sends is only attached once a value is set.
+              followed.flushed = true;
+            }
           }
           options.onSwipeMove?.(shown, gestureState);
           return;
@@ -671,6 +1323,7 @@ export function ReactNativeModal(props: ModalProps) {
         }
       },
       onPanResponderRelease: (_event, gestureState) => {
+        endNativeSwipe(activeNativeSwipe);
         const options = latest.current;
         const complete =
           options.onSwipeComplete ??
@@ -699,44 +1352,64 @@ export function ReactNativeModal(props: ModalProps) {
         cancel(gestureState);
       },
       onPanResponderTerminate: (_event, gestureState) => {
+        endNativeSwipe(activeNativeSwipe);
         cancel(gestureState);
       },
     });
   });
 
   if (phase === 'hidden') {
+    if (layered) {
+      return null;
+    }
     // The native modal stays mounted so that iOS reports `onDismiss`.
     return coverScreen ? (
       <Modal transparent visible={false} onDismiss={onDismiss} />
     ) : null;
   }
 
-  const { transform: userTransform, ...userStyle } =
-    StyleSheet.flatten(style) ?? {};
+  const dragged = [{ translateX: pan.x }, { translateY: pan.y }];
 
   const content = (
     <Animated.View
       pointerEvents="box-none"
       {...viewProps}
+      {...(native ? { ref: setContentView } : null)}
       {...(swipeDirection ? panResponder.panHandlers : null)}
       style={[
         styles.content,
         { margin: width * 0.05 },
         userStyle,
-        animatedStyle.style,
-        {
-          transform: [
-            { translateX: pan.x },
-            { translateY: pan.y },
-            ...animatedStyle.transform,
-            ...(Array.isArray(userTransform) ? userTransform : []),
-          ],
-        },
+        program
+          ? [
+              restOf(animatedStyle.style),
+              // Where the content rests. Native code sets the opacity and
+              // the transform from the first frame on, and React Native
+              // then keeps what native code set.
+              poseStyle(program, phase === 'entering' && kind === 'in' ? 0 : 1),
+            ]
+          : [
+              animatedStyle.style,
+              {
+                transform: [
+                  // With native code placing the content, the view around
+                  // it carries the swipe.
+                  ...(engine ? [] : dragged),
+                  ...animatedStyle.transform,
+                  ...(Array.isArray(userTransform) ? userTransform : []),
+                ],
+              },
+            ],
       ]}
     >
       {children}
     </Animated.View>
   );
+  // The view around the content. With `engine` it moves with a swipe.
+  const Layer = engine ? Animated.View : View;
+  const layerStyle = engine
+    ? [styles.keyboardAvoiding, { transform: dragged }]
+    : styles.keyboardAvoiding;
 
   const backdropStyle = [
     styles.fill,
@@ -750,7 +1423,11 @@ export function ReactNativeModal(props: ModalProps) {
   ];
 
   const backdrop = !hasBackdrop ? null : customBackdrop ? (
-    <Animated.View style={backdropStyle} testID={backdropTestID}>
+    <Animated.View
+      {...(native ? { ref: backdropView } : null)}
+      style={backdropStyle}
+      testID={backdropTestID}
+    >
       {customBackdrop}
     </Animated.View>
   ) : (
@@ -762,7 +1439,10 @@ export function ReactNativeModal(props: ModalProps) {
       accessibilityLabel={backdropAccessibilityLabel}
       testID={backdropTestID}
     >
-      <Animated.View style={backdropStyle} />
+      <Animated.View
+        {...(native ? { ref: backdropView } : null)}
+        style={backdropStyle}
+      />
     </Pressable>
   );
 
@@ -774,25 +1454,29 @@ export function ReactNativeModal(props: ModalProps) {
           // On Android the window resizes for the keyboard on its own,
           // unless it draws under the system bars.
           behavior={
-            Platform.OS === 'ios' || (coverScreen && statusBarTranslucent)
+            Platform.OS === 'ios' ||
+            layered ||
+            (coverScreen && statusBarTranslucent)
               ? 'padding'
               : undefined
           }
           pointerEvents="box-none"
           style={styles.keyboardAvoiding}
         >
-          {content}
+          {engine ? (
+            <Animated.View pointerEvents="box-none" style={layerStyle}>
+              {content}
+            </Animated.View>
+          ) : (
+            content
+          )}
         </KeyboardAvoidingView>
       ) : (
         // A layer of its own, so that content tilted by a 3D transform, such
         // as a flip, does not cut through the backdrop.
-        <View
-          collapsable={false}
-          pointerEvents="box-none"
-          style={styles.keyboardAvoiding}
-        >
+        <Layer collapsable={false} pointerEvents="box-none" style={layerStyle}>
           {content}
-        </View>
+        </Layer>
       )}
     </>
   );
@@ -807,6 +1491,25 @@ export function ReactNativeModal(props: ModalProps) {
       >
         {body}
       </View>
+    );
+  }
+
+  if (layered && WindowLayer) {
+    return (
+      <WindowLayer onSize={onLayerSize} style={styles.layer}>
+        <View
+          accessibilityViewIsModal
+          pointerEvents="box-none"
+          testID={testID}
+          style={[
+            styles.layerRoot,
+            // Until native code says, the window is the best guess.
+            layerSize ?? { width: window.width, height: window.height },
+          ]}
+        >
+          {body}
+        </View>
+      </WindowLayer>
     );
   }
 
@@ -845,6 +1548,20 @@ const styles = StyleSheet.create({
   },
   inPlace: {
     zIndex: 2,
+  },
+  // The native view of the layer stays where the modal is declared, and
+  // takes no room there. Its child is drawn from the corner of the window.
+  layer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: 0,
+    height: 0,
+  },
+  layerRoot: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
   },
   // Also the style of the plain wrapper of the content.
   keyboardAvoiding: {
