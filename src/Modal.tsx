@@ -35,11 +35,14 @@ import {
   swipeOutAnimation,
 } from './animations';
 import type { AnimationKind } from './animations';
+import { Layer as WindowLayer } from './Layer';
+import type { LayerSizeEvent } from './Layer';
 import {
   canPose,
   endNativeSwipeProbe,
   flushNative,
   getNativeDriver,
+  hasLayer,
   isNativeVerified,
   probeNativeSwipe,
   reportUndelivered,
@@ -108,6 +111,11 @@ const initState = (isVisible: boolean): State => ({
   kind: 'in',
   swipeOut: null,
 });
+
+// How many modals of the library are in a native modal window right now. On
+// Android such a window is over the window of the app, and a layer is in the
+// window of the app: a layer that opened now would be under it.
+let nativeModalsShown = 0;
 
 // How long to wait for the native modal to report that it is on screen
 // before starting the entrance anyway.
@@ -281,6 +289,7 @@ export function ReactNativeModal(props: ModalProps) {
     backdropAccessibilityLabel,
     backdropTestID,
     coverScreen = true,
+    stackable = false,
     avoidKeyboard = false,
     onModalWillShow,
     onModalShow,
@@ -364,11 +373,51 @@ export function ReactNativeModal(props: ModalProps) {
   } = values;
   const hidden = phase === 'hidden';
 
+  // With `stackable`, the modal is shown in a layer of the library over the
+  // app, where React Native would open a native modal window. iOS only shows
+  // one such window at a time. Like the drivers, this can only change while
+  // nothing is on screen.
+  const wantsLayer =
+    stackable &&
+    coverScreen &&
+    WindowLayer !== null &&
+    hasLayer() &&
+    // Under a native modal window on Android, a layer would not be seen. The
+    // modal opens in a native window of its own there, as without the prop.
+    !(Platform.OS === 'android' && nativeModalsShown > 0);
+  const [layered, setLayered] = useState(wantsLayer);
+  if (hidden && layered !== wantsLayer) {
+    setLayered(wantsLayer);
+  }
+  const inNativeModal = coverScreen && !layered && !hidden;
+  useEffect(() => {
+    if (!inNativeModal) {
+      return;
+    }
+    nativeModalsShown += 1;
+    return () => {
+      nativeModalsShown -= 1;
+    };
+  }, [inNativeModal]);
+  // The size of the area that the layer covers, once native code has said.
+  const [layerSize, setLayerSize] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+  // Each opening has a new layer, which says its size again. The app can
+  // have turned in between.
+  if (hidden && layerSize !== null) {
+    setLayerSize(null);
+  }
+
   // The gesture handlers and the animation callbacks outlive a render, so
   // they read the current props and state from here.
   const latest = useRef({
     native: null as NativeDriver | null,
     program: null as PoseProgram | null,
+    layered: false,
+    onShow,
+    onDismiss,
     isVisible,
     phase,
     values,
@@ -402,6 +451,9 @@ export function ReactNativeModal(props: ModalProps) {
     latest.current = {
       native: nativeSwipe,
       program,
+      layered,
+      onShow,
+      onDismiss,
       isVisible,
       phase,
       values,
@@ -605,6 +657,26 @@ export function ReactNativeModal(props: ModalProps) {
   const presented = useRef(false);
   const whenPresented = useRef<(() => void) | null>(null);
 
+  // Native code says that the layer is on screen, and how large the area
+  // that it covers is. The first time, this is what `onShow` is for a
+  // native modal.
+  const onLayerSize = useCallback((event: LayerSizeEvent) => {
+    const { width: layerWidth, height: layerHeight } = event.nativeEvent;
+    setLayerSize((size) =>
+      size && size.width === layerWidth && size.height === layerHeight
+        ? size
+        : { width: layerWidth, height: layerHeight }
+    );
+    if (!presented.current) {
+      presented.current = true;
+      whenPresented.current?.();
+      // The event of a native modal carries nothing. This one has the size.
+      latest.current.onShow?.(
+        event as unknown as Parameters<NonNullable<ModalProps['onShow']>>[0]
+      );
+    }
+  }, []);
+
   useEffect(() => {
     const changed = announced.current !== phase;
     announced.current = phase;
@@ -632,6 +704,10 @@ export function ReactNativeModal(props: ModalProps) {
       swipeDim.setValue(1);
       if (changed) {
         latest.current.onModalHide?.();
+        // React Native calls this for its native modal, on iOS only.
+        if (latest.current.layered && Platform.OS === 'ios') {
+          latest.current.onDismiss?.();
+        }
       }
       return;
     }
@@ -884,9 +960,10 @@ export function ReactNativeModal(props: ModalProps) {
     };
   }, []);
 
-  // The native modal reports the back button itself. In place, listen for it.
+  // The native modal reports the back button itself. In place and in a
+  // layer, listen for it.
   const listensToBack =
-    !coverScreen && phase !== 'hidden' && Platform.OS !== 'web';
+    (!coverScreen || layered) && phase !== 'hidden' && Platform.OS !== 'web';
   useEffect(() => {
     if (!listensToBack) {
       return;
@@ -1251,6 +1328,9 @@ export function ReactNativeModal(props: ModalProps) {
   });
 
   if (phase === 'hidden') {
+    if (layered) {
+      return null;
+    }
     // The native modal stays mounted so that iOS reports `onDismiss`.
     return coverScreen ? (
       <Modal transparent visible={false} onDismiss={onDismiss} />
@@ -1343,7 +1423,9 @@ export function ReactNativeModal(props: ModalProps) {
           // On Android the window resizes for the keyboard on its own,
           // unless it draws under the system bars.
           behavior={
-            Platform.OS === 'ios' || (coverScreen && statusBarTranslucent)
+            Platform.OS === 'ios' ||
+            layered ||
+            (coverScreen && statusBarTranslucent)
               ? 'padding'
               : undefined
           }
@@ -1378,6 +1460,25 @@ export function ReactNativeModal(props: ModalProps) {
       >
         {body}
       </View>
+    );
+  }
+
+  if (layered && WindowLayer) {
+    return (
+      <WindowLayer onSize={onLayerSize} style={styles.layer}>
+        <View
+          accessibilityViewIsModal
+          pointerEvents="box-none"
+          testID={testID}
+          style={[
+            styles.layerRoot,
+            // Until native code says, the window is the best guess.
+            layerSize ?? { width: window.width, height: window.height },
+          ]}
+        >
+          {body}
+        </View>
+      </WindowLayer>
     );
   }
 
@@ -1416,6 +1517,20 @@ const styles = StyleSheet.create({
   },
   inPlace: {
     zIndex: 2,
+  },
+  // The native view of the layer stays where the modal is declared, and
+  // takes no room there. Its child is drawn from the corner of the window.
+  layer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: 0,
+    height: 0,
+  },
+  layerRoot: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
   },
   // Also the style of the plain wrapper of the content.
   keyboardAvoiding: {

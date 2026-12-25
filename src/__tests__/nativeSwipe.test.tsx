@@ -59,6 +59,8 @@ const fakeDriver = (
     left?: { offset: number; shown: number };
     // Whether native code places the content itself.
     poses?: boolean;
+    // Whether the app has the native view of the layer.
+    layer?: boolean;
   } = {}
 ) => {
   const calls: string[] = [];
@@ -81,6 +83,7 @@ const fakeDriver = (
   const pose = jest.fn<NativeDriver['pose']>();
   const driver: NativeDriver = {
     poses: options.poses ?? false,
+    layer: options.layer ?? false,
     pose,
     progressEvent: 'onFakeProgress',
     swipeEvent: 'onFakeSwipe',

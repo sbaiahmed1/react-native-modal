@@ -1121,6 +1121,15 @@ struct SbaiahmedTrack {
   return [recognizer stop];
 }
 
+#pragma mark Layer
+
+// The app has SbaiahmedModalLayerView: it is built from the same sources as
+// this module.
+- (NSNumber *)hasLayer
+{
+  return @YES;
+}
+
 - (void)invalidate
 {
   NSArray<SbaiahmedSwipeRecognizer *> *recognizers = nil;

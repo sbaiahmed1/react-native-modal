@@ -191,10 +191,15 @@
   },
   "codegenConfig": {
     "name": "SbaiahmedModalSpec",
-    "type": "modules",
+    "type": "all",
     "jsSrcsDir": "src",
     "android": {
       "javaPackageName": "com.sbaiahmed1.modal"
+    },
+    "ios": {
+      "componentProvider": {
+        "SbaiahmedModalLayer": "SbaiahmedModalLayerView"
+      }
     }
   },
   "swiftpmConfig": {

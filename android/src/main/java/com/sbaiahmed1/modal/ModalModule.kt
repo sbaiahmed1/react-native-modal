@@ -485,6 +485,9 @@ class ModalModule(reactContext: ReactApplicationContext) :
     }
   }
 
+  // The app has LayerView: it is built from the same sources as this module.
+  override fun hasLayer(): Boolean = true
+
   override fun invalidate() {
     super.invalidate()
     UiThreadUtil.runOnUiThread {

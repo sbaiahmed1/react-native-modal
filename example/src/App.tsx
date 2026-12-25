@@ -61,6 +61,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [native, setNative] = useState(hasNativeCode);
   const [freeze, setFreeze] = useState(false);
+  const [stackable, setStackable] = useState(false);
   const [playground, setPlayground] = useState<PlaygroundSettings>({
     animationIn: 'bounceInUp',
     animationOut: 'zoomOutDown',
@@ -207,6 +208,17 @@ export default function App() {
             value={native}
           />
           <SwitchRow
+            note={
+              hasNativeCode
+                ? 'Shows every modal in a layer of the library, not in a native modal window'
+                : 'Not in this build: it needs a development build'
+            }
+            onValueChange={setStackable}
+            testID="stackable"
+            title="Stackable"
+            value={stackable}
+          />
+          <SwitchRow
             note="Blocks the JS thread for 4 s when a modal opens or is swiped"
             onValueChange={setFreeze}
             testID="freeze"
@@ -245,6 +257,7 @@ export default function App() {
       <Demos
         onClose={close}
         freeze={freeze}
+        stackable={stackable}
         onLifecycle={record}
         open={open}
         playground={playground}

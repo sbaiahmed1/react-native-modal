@@ -14,7 +14,17 @@ try {
 module.exports = {
   dependency: {
     platforms: supported
-      ? { ios: {}, android: {} }
+      ? {
+          ios: {},
+          android: {
+            // The layer of a modal has a shadow node of its own, which the
+            // code that React Native generates cannot describe.
+            cmakeListsPath: 'src/main/jni/CMakeLists.txt',
+            componentDescriptors: [
+              'SbaiahmedModalLayerRootComponentDescriptor',
+            ],
+          },
+        }
       : { ios: null, android: null },
   },
 };

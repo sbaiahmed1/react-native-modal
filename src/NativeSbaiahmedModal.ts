@@ -64,6 +64,13 @@ export interface Spec extends TurboModule {
   ): boolean;
   /** Stops, and returns where the content was left. */
   end(viewTag: number): { moved: boolean; offset: number; shown: number };
+
+  /**
+   * Whether the app has the native view that shows a modal in a layer over
+   * the app. An app built from an older version of the library has this
+   * module without that view.
+   */
+  hasLayer(): boolean;
 }
 
 export default TurboModuleRegistry.get<Spec>('SbaiahmedModal');

@@ -17,6 +17,11 @@ export type NativeDriver = {
    * which is only known to work on the version it was tested on.
    */
   readonly poses: boolean;
+  /**
+   * Whether the app has the native view that shows a modal in a layer over
+   * the app, instead of a native modal window.
+   */
+  readonly layer: boolean;
   /** The event of an entrance or an exit. It has `progress` and `backdrop`. */
   readonly progressEvent: string;
   /** The event of a swipe. It has `offset` and `shown`. */
@@ -92,9 +97,10 @@ const RESULTS: PlayResult[] = [
   'unwritten',
 ];
 
-// The minor version of React Native that the placing of the content was
-// tested on. It uses the path that React Native's own animations write
-// through, which changes between versions.
+// The minor version of React Native that the native code was tested on. The
+// placing of the content uses the path that React Native's own animations
+// write through. The layer of a modal uses the way React Native reads
+// touches and measures views. Both change between versions.
 const TESTED_MINOR = 88;
 
 const isTestedVersion = () => {
@@ -106,8 +112,19 @@ const isTestedVersion = () => {
   return version?.major === 0 && version.minor === TESTED_MINOR;
 };
 
+// An app built from an older version of the library has the module without
+// the view, and without the method that tells.
+const hasLayerView = (native: Spec) => {
+  try {
+    return typeof native.hasLayer === 'function' && native.hasLayer() === true;
+  } catch {
+    return false;
+  }
+};
+
 const createDriver = (native: Spec): NativeDriver => ({
   poses: isTestedVersion(),
+  layer: isTestedVersion() && hasLayerView(native),
   progressEvent: 'onSbaiahmedModalProgress',
   swipeEvent: 'onSbaiahmedModalSwipe',
   play: (viewTag, options, onEnd) =>
@@ -222,6 +239,19 @@ export const getNativeDriver = () => {
 };
 
 export const isNativeVerified = () => verified;
+
+/**
+ * Whether a modal can be shown in a layer over the app: the app has the
+ * native view for it, on a version of React Native that it was tested on,
+ * and the native code is not turned off. A swipe that native code failed to
+ * follow says nothing about the layer, so it does not count here.
+ */
+export const hasLayer = () => {
+  if (driver === undefined) {
+    driver = findDriver();
+  }
+  return enabled && driver?.layer === true;
+};
 
 /** Whether native code may place the content of a modal itself. */
 export const canPose = (current: NativeDriver | null) =>

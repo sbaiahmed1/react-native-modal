@@ -1,0 +1,401 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
+import { act, render, screen } from '@testing-library/react-native';
+import { BackHandler, NativeModules, Platform, Text } from 'react-native';
+
+import Modal, { setNativeEngine } from '../index';
+import type { ModalProps } from '../index';
+import { hasLayer, setNativeDriver } from '../native';
+import type { NativeDriver } from '../native';
+
+const advance = async (ms: number) => {
+  await act(async () => {
+    jest.advanceTimersByTime(ms);
+  });
+};
+
+const SETTLE = 1000;
+
+const content = <Text>content</Text>;
+
+/** A driver of an app that has, or has not, the native view of the layer. */
+const driverWith = (layer: boolean): NativeDriver => ({
+  poses: false,
+  layer,
+  pose: jest.fn<NativeDriver['pose']>(),
+  progressEvent: 'onFakeProgress',
+  swipeEvent: 'onFakeSwipe',
+  play: jest.fn<NativeDriver['play']>(),
+  stop: jest.fn<NativeDriver['stop']>(),
+  elapsed: jest.fn<NativeDriver['elapsed']>(() => 0),
+  probe: jest.fn<NativeDriver['probe']>(),
+  watch: jest.fn<NativeDriver['watch']>(),
+  unwatch: jest.fn<NativeDriver['unwatch']>(),
+  begin: jest.fn<NativeDriver['begin']>(() => false),
+  end: jest.fn<NativeDriver['end']>(() => null),
+});
+
+type Handler = (event: {
+  nativeEvent: { width: number; height: number };
+}) => void;
+
+type Rendered = {
+  type: string;
+  props: { [name: string]: unknown };
+  children: (Rendered | string)[] | null;
+};
+
+/** The first native view of a kind that the modal rendered, if any. */
+const find = (type: string): Rendered | null => {
+  const search = (node: Rendered | string | null): Rendered | null => {
+    if (node === null || typeof node === 'string') {
+      return null;
+    }
+    if (node.type === type) {
+      return node;
+    }
+    for (const child of node.children ?? []) {
+      const found = search(child);
+      if (found) {
+        return found;
+      }
+    }
+    return null;
+  };
+  const tree = screen.toJSON() as Rendered | Rendered[] | null;
+  for (const root of Array.isArray(tree) ? tree : [tree]) {
+    const found = search(root);
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+};
+
+/** The native view of the layer, if the modal rendered one. */
+const layerView = () => find('SbaiahmedModalLayer');
+
+const nativeModal = () => find('Modal');
+
+/** What native code says once the layer is on screen. */
+const size = async (width: number, height: number) => {
+  await act(async () => {
+    (layerView()!.props.onSize as Handler)({ nativeEvent: { width, height } });
+  });
+};
+
+const lifecycle = () => {
+  const calls: string[] = [];
+  const props: Partial<ModalProps> = {
+    onModalWillShow: () => calls.push('willShow'),
+    onModalShow: () => calls.push('show'),
+    onModalWillHide: () => calls.push('willHide'),
+    onModalHide: () => calls.push('hide'),
+    onShow: () => {
+      calls.push('onShow');
+    },
+    onDismiss: () => calls.push('onDismiss'),
+  };
+  return { calls, props };
+};
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  jest.clearAllMocks();
+});
+
+afterEach(() => {
+  setNativeDriver(null);
+  setNativeEngine(true);
+  jest.useRealTimers();
+});
+
+describe('stackable', () => {
+  it('shows the modal in a layer of the library, not in a native modal', async () => {
+    setNativeDriver(driverWith(true));
+    await render(
+      <Modal isVisible stackable useNativeDriver={false}>
+        {content}
+      </Modal>
+    );
+    expect(layerView()).not.toBeNull();
+    expect(nativeModal()).toBeNull();
+    expect(screen.getByText('content')).toBeTruthy();
+  });
+
+  it('keeps the native modal in an app without the native view', async () => {
+    setNativeDriver(driverWith(false));
+    await render(
+      <Modal isVisible stackable useNativeDriver={false}>
+        {content}
+      </Modal>
+    );
+    expect(layerView()).toBeNull();
+    expect(nativeModal()).not.toBeNull();
+  });
+
+  it('keeps the native modal without native code, and when it is turned off', async () => {
+    const view = await render(
+      <Modal isVisible stackable useNativeDriver={false}>
+        {content}
+      </Modal>
+    );
+    expect(layerView()).toBeNull();
+    expect(nativeModal()).not.toBeNull();
+    await view.unmount();
+
+    setNativeDriver(driverWith(true));
+    setNativeEngine(false);
+    await render(
+      <Modal isVisible stackable useNativeDriver={false}>
+        {content}
+      </Modal>
+    );
+    expect(layerView()).toBeNull();
+    expect(nativeModal()).not.toBeNull();
+  });
+
+  it('changes nothing without the prop, and in place', async () => {
+    setNativeDriver(driverWith(true));
+    const view = await render(
+      <Modal isVisible useNativeDriver={false}>
+        {content}
+      </Modal>
+    );
+    expect(layerView()).toBeNull();
+    expect(nativeModal()).not.toBeNull();
+    await view.unmount();
+
+    await render(
+      <Modal isVisible stackable coverScreen={false} useNativeDriver={false}>
+        {content}
+      </Modal>
+    );
+    expect(layerView()).toBeNull();
+    expect(nativeModal()).toBeNull();
+    expect(screen.getByText('content')).toBeTruthy();
+  });
+
+  it('starts when the layer is on screen, and tells the owner once', async () => {
+    setNativeDriver(driverWith(true));
+    const { calls, props } = lifecycle();
+    await render(
+      <Modal
+        isVisible
+        stackable
+        useNativeDriver={false}
+        testID="modal"
+        {...props}
+      >
+        {content}
+      </Modal>
+    );
+    expect(calls).toEqual(['willShow']);
+
+    await size(400, 800);
+    expect(calls).toEqual(['willShow', 'onShow']);
+    // The content covers the area that native code gave.
+    expect(screen.getByTestId('modal').props.style).toEqual(
+      expect.arrayContaining([{ width: 400, height: 800 }])
+    );
+
+    await advance(SETTLE);
+    expect(calls).toEqual(['willShow', 'onShow', 'show']);
+
+    // The area changes, when the device turns for one. It is no new opening.
+    await size(800, 400);
+    expect(calls).toEqual(['willShow', 'onShow', 'show']);
+    expect(screen.getByTestId('modal').props.style).toEqual(
+      expect.arrayContaining([{ width: 800, height: 400 }])
+    );
+  });
+
+  it('opens anyway when native code does not answer', async () => {
+    setNativeDriver(driverWith(true));
+    const { calls, props } = lifecycle();
+    await render(
+      <Modal isVisible stackable useNativeDriver={false} {...props}>
+        {content}
+      </Modal>
+    );
+    await advance(SETTLE);
+    expect(calls).toEqual(['willShow', 'show']);
+  });
+
+  it('renders nothing while hidden, and says when it is gone', async () => {
+    setNativeDriver(driverWith(true));
+    const { calls, props } = lifecycle();
+    const tree = (isVisible: boolean) => (
+      <Modal isVisible={isVisible} stackable useNativeDriver={false} {...props}>
+        {content}
+      </Modal>
+    );
+    const view = await render(tree(true));
+    await size(400, 800);
+    await advance(SETTLE);
+
+    await view.rerender(tree(false));
+    await advance(SETTLE);
+    expect(layerView()).toBeNull();
+    expect(nativeModal()).toBeNull();
+    expect(screen.queryByText('content')).toBeNull();
+    // React Native calls `onDismiss` on iOS only: so does the layer.
+    expect(calls).toEqual(
+      Platform.OS === 'ios'
+        ? ['willShow', 'onShow', 'show', 'willHide', 'hide', 'onDismiss']
+        : ['willShow', 'onShow', 'show', 'willHide', 'hide']
+    );
+
+    // And it opens again.
+    await view.rerender(tree(true));
+    expect(layerView()).not.toBeNull();
+    await size(400, 800);
+    expect(calls.slice(-2)).toEqual(['willShow', 'onShow']);
+  });
+
+  it('listens to the back button, which no native modal reports for it', async () => {
+    setNativeDriver(driverWith(true));
+    const listen = jest.spyOn(BackHandler, 'addEventListener');
+    const onBackButtonPress = jest.fn();
+    await render(
+      <Modal
+        isVisible
+        stackable
+        useNativeDriver={false}
+        onBackButtonPress={onBackButtonPress}
+      >
+        {content}
+      </Modal>
+    );
+    expect(listen).toHaveBeenCalledTimes(1);
+    const [name, pressBack] = listen.mock.calls[0]!;
+    expect(name).toBe('hardwareBackPress');
+    // The modal takes the press: the app does not go back.
+    expect((pressBack as () => unknown)()).toBe(true);
+    expect(onBackButtonPress).toHaveBeenCalledTimes(1);
+    listen.mockRestore();
+  });
+
+  it('opens in a native modal on Android while a modal without the prop is shown', async () => {
+    setNativeDriver(driverWith(true));
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    const tree = (first: boolean, second: boolean) => (
+      <>
+        <Modal isVisible={first} useNativeDriver={false}>
+          <Text>first</Text>
+        </Modal>
+        <Modal isVisible={second} stackable useNativeDriver={false}>
+          <Text>second</Text>
+        </Modal>
+      </>
+    );
+    // A layer is in the window of the app, under the window of the first
+    // modal: the second would not be seen.
+    const view = await render(tree(true, false));
+    await advance(SETTLE);
+    await view.rerender(tree(true, true));
+    await advance(SETTLE);
+    expect(screen.getByText('second')).toBeTruthy();
+    expect(layerView()).toBeNull();
+
+    // With nothing over the app, it is a layer again.
+    await view.rerender(tree(false, false));
+    await advance(SETTLE);
+    await view.rerender(tree(false, true));
+    expect(layerView()).not.toBeNull();
+    expect(screen.getByText('second')).toBeTruthy();
+    platform.restore();
+  });
+
+  it('opens in a layer on iOS beside a modal without the prop', async () => {
+    setNativeDriver(driverWith(true));
+    const view = await render(
+      <>
+        <Modal isVisible useNativeDriver={false}>
+          <Text>first</Text>
+        </Modal>
+        <Modal isVisible={false} stackable useNativeDriver={false}>
+          <Text>second</Text>
+        </Modal>
+      </>
+    );
+    await advance(SETTLE);
+    await view.rerender(
+      <>
+        <Modal isVisible useNativeDriver={false}>
+          <Text>first</Text>
+        </Modal>
+        <Modal isVisible stackable useNativeDriver={false}>
+          <Text>second</Text>
+        </Modal>
+      </>
+    );
+    expect(layerView()).not.toBeNull();
+    expect(screen.getByText('second')).toBeTruthy();
+  });
+
+  it('needs the version of React Native that the native code is tested on', () => {
+    const modules = NativeModules as { SbaiahmedModal?: unknown };
+    const constants = Platform.constants;
+    const version = jest.spyOn(Platform, 'constants', 'get');
+    // What the app has: its native module, and its version of React Native.
+    const withApp = (native: unknown, minor: number) => {
+      modules.SbaiahmedModal = native;
+      version.mockReturnValue({
+        ...constants,
+        reactNativeVersion: {
+          ...constants.reactNativeVersion,
+          major: 0,
+          minor,
+        },
+      } as typeof constants);
+      setNativeDriver(undefined);
+      return hasLayer();
+    };
+    const native = { hasLayer: () => true };
+    expect(withApp(native, 88)).toBe(true);
+    expect(withApp(native, 89)).toBe(false);
+    expect(withApp(native, 87)).toBe(false);
+    // An app built before the library had the view.
+    expect(withApp({}, 88)).toBe(false);
+    expect(withApp(undefined, 88)).toBe(false);
+
+    setNativeEngine(false);
+    expect(withApp(native, 88)).toBe(false);
+
+    delete modules.SbaiahmedModal;
+    version.mockRestore();
+  });
+
+  it('only changes the way it is shown while it is hidden', async () => {
+    setNativeDriver(driverWith(true));
+    const tree = (isVisible: boolean, stackable: boolean) => (
+      <Modal
+        isVisible={isVisible}
+        stackable={stackable}
+        useNativeDriver={false}
+      >
+        {content}
+      </Modal>
+    );
+    const view = await render(tree(true, true));
+    await size(400, 800);
+    await advance(SETTLE);
+
+    await view.rerender(tree(true, false));
+    expect(layerView()).not.toBeNull();
+    expect(nativeModal()).toBeNull();
+
+    await view.rerender(tree(false, false));
+    await advance(SETTLE);
+    await view.rerender(tree(true, false));
+    expect(layerView()).toBeNull();
+    expect(nativeModal()).not.toBeNull();
+  });
+});

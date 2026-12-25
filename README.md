@@ -38,6 +38,7 @@
 | **Interruptible**      | A modal that hides while it slides in reverses from where it is.   |
 | **Swipe to close**     | Swipe in any direction, with a scrollable sheet when you need one. |
 | **Keyboard avoidance** | The content moves out of the way of the keyboard.                  |
+| **Modals on modals**   | With `stackable`, a second modal opens over the first, on iOS too. |
 | **Smooth under load**  | Animations run on the native driver, away from your JavaScript.    |
 | **No dependencies**    | Everything is built on the `Animated` API of React Native.         |
 | **Drop-in**            | The props of `react-native-modal` work as they are.                |
@@ -214,6 +215,54 @@ Render the modal in place, inside its parent, instead of above the whole app:
 </Modal>
 ```
 
+### A modal on top of a modal
+
+On iOS, a second modal doesn't appear while a first one is shown, unless it's
+declared inside the first one. React Native shows each modal in a native
+modal window, and iOS shows one such window at a time.
+
+With `stackable`, the modal is shown in a layer over the app instead. Any
+number of layers can be shown at once, and the last one to open is on top:
+
+```tsx
+<Modal isVisible={isListVisible} stackable>
+  {/* content */}
+</Modal>
+<Modal isVisible={isConfirmVisible} stackable>
+  {/* content */}
+</Modal>
+```
+
+Set `stackable` on every modal that can be on screen with another one. You
+can then also close one modal and open another in the same update.
+
+On Android, a layer is on screen sooner than a native modal window. In one
+run on an emulator, in a debug build, a modal that replaced another was on
+screen 188 ms after it started to show in a native modal window, and 28 ms
+after with `stackable`.
+
+`stackable` needs the native code of the library, on React Native 0.88.
+Rebuild your app after you install or update the library. The prop does
+nothing, and the modal is shown as before, in Expo Go, on the web, in an app
+that was built before the update, on another version of React Native, after
+`setNativeEngine(false)` and with `coverScreen={false}`.
+
+The animations, the swipes and the callbacks stay the same. These things
+differ:
+
+- `statusBarTranslucent`, `navigationBarTranslucent`, `presentationStyle`,
+  `supportedOrientations`, `hardwareAccelerated` and `onOrientationChange`
+  have no effect. The layer covers the area that your app draws in.
+- An alert, the `Modal` of React Native or a modal without `stackable` that
+  opens from inside a stackable modal is shown above it.
+- On Android, native modal windows are always above the layers. When a modal
+  of the library without `stackable` is on screen, a stackable modal opens in
+  a native modal window too, so that it's on top. When the `Modal` of React
+  Native is on screen, a stackable modal opens under it, unless it's declared
+  inside it.
+- On Android, with `avoidKeyboard`, the modal adds the padding for the
+  keyboard itself, as it does on iOS.
+
 ## Animations
 
 The 62 animation names are the ones of `react-native-animatable`, with the
@@ -326,6 +375,7 @@ Only `isVisible` and `children` are required. Select a group to open it.
 | `children`                    | `ReactNode` | required    | Sets the content of the modal.                                                                                  |
 | `style`                       | `ViewStyle` |             | Styles the content container, which fills the screen, centers its children and has a margin of 5% of the width. |
 | `coverScreen`                 | `boolean`   | `true`      | Renders the modal above the whole app. With `false`, the modal renders in place and fills its parent.           |
+| `stackable`                   | `boolean`   | `false`     | Shows the modal in a layer over the app, so that several modals can be shown at once.                           |
 | `avoidKeyboard`               | `boolean`   | `false`     | Moves the content out of the way of the keyboard.                                                               |
 | `testID`                      | `string`    |             | Sets the test ID of the modal.                                                                                  |
 | `deviceWidth`, `deviceHeight` | `number`    | window size | Override the size used for the margin and for the distance of the slides.                                       |

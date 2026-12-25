@@ -26,9 +26,10 @@ let package = Package(
       exclude: ["example", "node_modules"].filter {
         FileManager.default.fileExists(atPath: "\(Context.packageDirectory)/\($0)")
       },
-      sources: ["ios"],
+      sources: ["ios", "cpp"],
       publicHeadersPath: "ios/include",
       cxxSettings: [
+        .headerSearchPath("cpp"),
         .define("DEBUG", .when(configuration: .debug)),
         .define("NDEBUG", .when(configuration: .release)),
       ]
