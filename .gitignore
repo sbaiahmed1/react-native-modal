@@ -74,3 +74,6 @@ android/generated
 
 # React Native Nitro Modules
 nitrogen/
+
+# Research and test notes stay on disk, out of the repository
+docs/research/
