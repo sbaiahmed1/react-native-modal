@@ -125,6 +125,20 @@ let nativeModalsShown = 0;
 type Host = { parent: Host | null; nativeInside: number };
 const HostContext = createContext<Host | null>(null);
 
+// The stackable modals whose layer is on screen. The Android back button is
+// for the one on top: the last one whose layer came on screen.
+type ShownLayer = { opening: number; isVisible: () => boolean };
+const shownLayers = new Set<ShownLayer>();
+let lastLayerOpening = 0;
+const isTopLayer = (layer: ShownLayer) => {
+  for (const other of shownLayers) {
+    if (other.opening > layer.opening && other.isVisible()) {
+      return false;
+    }
+  }
+  return true;
+};
+
 // How long to wait for the native modal to report that it is on screen
 // before starting the entrance anyway.
 const PRESENTATION_TIMEOUT = 150;
@@ -710,6 +724,13 @@ export function ReactNativeModal(props: ModalProps) {
   // `stackable` away while the modal is shown: it stays in its layer until
   // it is hidden, and the layer is then what says that it is gone.
   const shownInLayer = useRef(false);
+  // This modal among the stackable modals on screen. Its place is the one
+  // its layer took when it came on screen: native code stacks the layers in
+  // that order, and keeps it when a screen leaves and comes back.
+  const shownLayer = useRef<ShownLayer>({
+    opening: 0,
+    isVisible: () => latest.current.isVisible,
+  });
   // Whether the native modal is on screen, and what to run once it is.
   const presented = useRef(false);
   const whenPresented = useRef<(() => void) | null>(null);
@@ -732,6 +753,7 @@ export function ReactNativeModal(props: ModalProps) {
     );
     if (!presented.current) {
       presented.current = true;
+      shownLayer.current.opening = ++lastLayerOpening;
       whenPresented.current?.();
       // The event of a native modal carries nothing. This one has the size.
       latest.current.onShow?.(
@@ -1064,6 +1086,10 @@ export function ReactNativeModal(props: ModalProps) {
     if (!listensToBack) {
       return;
     }
+    const layer = layered ? shownLayer.current : null;
+    if (layer) {
+      shownLayers.add(layer);
+    }
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
@@ -1071,12 +1097,22 @@ export function ReactNativeModal(props: ModalProps) {
         if (!handler || !latest.current.isVisible) {
           return false;
         }
+        // React Native asks the modal that listened last first. After a
+        // screen came back, that is not always the one on top.
+        if (layer && !isTopLayer(layer)) {
+          return false;
+        }
         handler();
         return true;
       }
     );
-    return () => subscription.remove();
-  }, [listensToBack]);
+    return () => {
+      if (layer) {
+        shownLayers.delete(layer);
+      }
+      subscription.remove();
+    };
+  }, [listensToBack, layered]);
 
   // Native code watches the touches on the content from before a swipe
   // starts: it cannot join a touch that is already down.

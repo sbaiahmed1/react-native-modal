@@ -441,6 +441,90 @@ describe('stackable', () => {
     platform.restore();
   });
 
+  it('gives the back button to the stackable modal on top', async () => {
+    setNativeDriver(driverWith(true));
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    // React Native asks the listener that came last first, and stops at the
+    // first one that takes the press.
+    type Listener = Parameters<typeof BackHandler.addEventListener>[1];
+    const listeners: Listener[] = [];
+    const listen = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockImplementation((_name, listener) => {
+        listeners.push(listener);
+        return {
+          remove: () => {
+            listeners.splice(listeners.indexOf(listener), 1);
+          },
+        };
+      });
+    const pressBack = () =>
+      [...listeners]
+        .reverse()
+        .some((listener) => (listener as () => unknown)() === true);
+    const closed: string[] = [];
+    await render(
+      <>
+        <Modal
+          isVisible
+          stackable
+          useNativeDriver={false}
+          testID="first"
+          onBackButtonPress={() => closed.push('first')}
+        >
+          <Text>first</Text>
+        </Modal>
+        <Modal
+          isVisible
+          stackable
+          useNativeDriver={false}
+          testID="second"
+          onBackButtonPress={() => closed.push('second')}
+        >
+          <Text>second</Text>
+        </Modal>
+      </>
+    );
+    const sizeOf = async (testID: string, width: number, height: number) => {
+      const layers: Rendered[] = [];
+      const collect = (node: Rendered | string | null) => {
+        if (node === null || typeof node === 'string') {
+          return;
+        }
+        if (node.type === 'SbaiahmedModalLayer') {
+          layers.push(node);
+        }
+        (node.children ?? []).forEach(collect);
+      };
+      const tree = screen.toJSON() as Rendered | Rendered[] | null;
+      (Array.isArray(tree) ? tree : [tree]).forEach(collect);
+      const layer = layers.find((node) =>
+        JSON.stringify(node).includes(`"testID":"${testID}"`)
+      )!;
+      await act(async () => {
+        (layer.props.onSize as Handler)({ nativeEvent: { width, height } });
+      });
+    };
+    // The second one in the tree is on screen first: the first one opened
+    // last, and is on top.
+    await sizeOf('second', 400, 800);
+    await sizeOf('first', 400, 800);
+    expect(pressBack()).toBe(true);
+    expect(closed).toEqual(['first']);
+
+    // A navigator takes their screen away and brings it back: the layers
+    // say so in the order of the tree. The one on top is still the same.
+    await sizeOf('first', 0, 0);
+    await sizeOf('second', 0, 0);
+    expect(pressBack()).toBe(false);
+    await sizeOf('first', 400, 800);
+    await sizeOf('second', 400, 800);
+    expect(pressBack()).toBe(true);
+    expect(closed).toEqual(['first', 'first']);
+    listen.mockRestore();
+    platform.restore();
+  });
+
   it('opens in a layer on iOS beside a modal without the prop', async () => {
     setNativeDriver(driverWith(true));
     const view = await render(
