@@ -875,6 +875,30 @@ describe('native entrance and exit', () => {
     expect(play.mock.calls[1]![1]).toMatchObject({ from: 1, to: 0 });
   });
 
+  it('goes on with the entrance on the view that replaces the content', async () => {
+    mockTags.distinct = true;
+    const { driver, play, stop } = fakeDriver();
+    setNativeDriver(driver);
+    const tree = (isVisible: boolean, avoidKeyboard: boolean) => (
+      <Modal isVisible={isVisible} avoidKeyboard={avoidKeyboard}>
+        {content}
+      </Modal>
+    );
+    await render(tree(false, false));
+    await answerProbe();
+    await screen.rerender(tree(true, false));
+    expect(play).toHaveBeenCalledTimes(1);
+    const first = play.mock.calls[0]![0];
+
+    // In the middle of the entrance.
+    await screen.rerender(tree(true, true));
+    expect(stop).toHaveBeenCalledWith(first, true);
+    expect(play).toHaveBeenCalledTimes(2);
+    const [second, entrance] = play.mock.calls[1]!;
+    expect(second).not.toBe(first);
+    expect(entrance).toMatchObject({ to: 1 });
+  });
+
   it('settles by itself when native code never answers', async () => {
     const { driver, stop } = fakeDriver();
     setNativeDriver(driver);
