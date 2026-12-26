@@ -51,7 +51,9 @@ npm install @sbaiahmed1/react-native-modal
 
 Requirements:
 
-- React Native 0.74 or later. The library is tested on React Native 0.88.
+- React Native 0.81 or later. The library is tested on React Native 0.88.
+- Its native code needs React Native 0.88 or later. On React Native 0.81 to
+  0.87, the modal runs without it.
 - iOS, Android and web.
 - It works in Expo Go and on the web, where it runs without its native code.
 
@@ -254,16 +256,17 @@ differ:
   opens from inside a stackable modal is shown above it.
 - On Android, native modal windows are always above the layers. When a modal
   of the library without `stackable` is on screen, a stackable modal opens in
-  a native modal window too, so that it's on top. When the `Modal` of React
-  Native is on screen, a stackable modal opens under it, unless it's declared
-  inside it.
+  a native modal window too, so that it's on top. The same goes for two
+  modals that open in the same update, when the one without `stackable` is
+  declared first. When the `Modal` of React Native is on screen, a stackable
+  modal opens under it, unless it's declared inside it.
 - On Android, with `avoidKeyboard`, the modal adds the padding for the
   keyboard itself, as it does on iOS.
 - A stackable modal belongs to the screen it's declared in. When a navigator
   takes that screen off the display, as a push in a native stack of
   `react-native-screens` does, the modal goes with it, and it's back when the
-  screen is. A native modal does the same on Android. On iOS, it stays over
-  the new screen.
+  screen is. Several modals come back in the order they opened. A native
+  modal does the same on Android. On iOS, it stays over the new screen.
 
 With `react-native-gesture-handler` on Android, wrap the content of the modal
 in `GestureHandlerRootView`, with or without `stackable`. Gestures in the
@@ -343,8 +346,8 @@ a swipe:
   modal keeps moving while the main thread of your app is busy.
 - On Android, the entrance starts as soon as the modal is on screen, without
   waiting for your JavaScript.
-- On both platforms, the content stays under the finger during a swipe while
-  your JavaScript is busy.
+- On both platforms, once a swipe has started, the content stays under the
+  finger while your JavaScript is busy.
 
 The animations, the props and the callbacks stay the same. Two things differ:
 
@@ -355,11 +358,15 @@ The animations, the props and the callbacks stay the same. Two things differ:
   in its `transform` or `opacity`. It looks the same, and it waits while the
   main thread is busy.
 
-Rebuild your app after you install or update the library. Native code places
-the content itself on React Native 0.88, the version it is tested on. On a
-later version, `Animated` places it. Without the native code, the modal
-animates and swipes in JavaScript: in Expo Go, on the web, and in an app that
-was built before the update.
+Rebuild your iOS and Android apps after you install or update the library.
+An app on React Native 0.88 or later then has the native code. Native code
+places the content itself on React Native 0.88, the version it is tested on.
+On a later version, React Native's `Animated` places it.
+
+Without the native code, the modal works as it did before it had any:
+`Animated` plays the entrance and the exit, and JavaScript follows a swipe.
+That is the case on React Native 0.81 to 0.87, in Expo Go, on the web, and in
+an app that was built before the update.
 
 To turn the native code off:
 
