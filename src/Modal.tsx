@@ -1,5 +1,7 @@
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -116,6 +118,12 @@ const initState = (isVisible: boolean): State => ({
 // Android such a window is over the window of the app, and a layer is in the
 // window of the app: a layer that opened now would be under it.
 let nativeModalsShown = 0;
+
+// A modal, for the modals that are declared inside its content. It counts
+// how many of them are in a native modal window: those windows are over this
+// modal whatever it is shown in, so they say nothing about where it opens.
+type Host = { parent: Host | null; nativeInside: number };
+const HostContext = createContext<Host | null>(null);
 
 // How long to wait for the native modal to report that it is on screen
 // before starting the entrance anyway.
@@ -390,6 +398,11 @@ export function ReactNativeModal(props: ModalProps) {
     setLayered(wantsLayer);
   }
   const inNativeModal = coverScreen && !layered && !hidden;
+  const parentHost = useContext(HostContext);
+  const [host] = useState<Host>(() => ({
+    parent: parentHost,
+    nativeInside: 0,
+  }));
   // A layout effect: a modal that opens in the same update, after this one
   // in the tree, sees the count in its own layout effect below.
   useLayoutEffect(() => {
@@ -397,30 +410,41 @@ export function ReactNativeModal(props: ModalProps) {
       return;
     }
     nativeModalsShown += 1;
+    for (let above = parentHost; above; above = above.parent) {
+      above.nativeInside += 1;
+    }
     return () => {
       nativeModalsShown -= 1;
+      for (let above = parentHost; above; above = above.parent) {
+        above.nativeInside -= 1;
+      }
     };
-  }, [inNativeModal]);
-  // A modal without the prop can open in the same update as this one. If it
-  // comes before this one in the tree, its window opens under this modal,
-  // so this modal needs a window of its own too: its layer would be under
-  // that window. Nothing of the layer is on screen yet, so it can still
-  // change. A modal that comes after this one is over it, layer or not.
-  useLayoutEffect(() => {
-    if (
-      !hidden &&
-      layered &&
-      Platform.OS === 'android' &&
-      nativeModalsShown > 0
-    ) {
-      setLayered(false);
-    }
-  }, [hidden, layered]);
+  }, [inNativeModal, parentHost]);
   // The size of the area that the layer covers, once native code has said.
   const [layerSize, setLayerSize] = useState<{
     width: number;
     height: number;
   } | null>(null);
+  // A modal without the prop can open in the same update as this one. If it
+  // comes before this one in the tree, its window opens under this modal,
+  // so this modal needs a window of its own too: its layer would be under
+  // that window. A modal that comes after this one is over it, layer or
+  // not, and so is one that is declared inside this one.
+  //
+  // Only before the layer is on screen: nothing of it is shown yet, so it
+  // can still change. React runs this again when it shows a screen that it
+  // had hidden, and a modal that is on screen stays as it is.
+  useLayoutEffect(() => {
+    if (
+      !hidden &&
+      layered &&
+      layerSize === null &&
+      Platform.OS === 'android' &&
+      nativeModalsShown - host.nativeInside > 0
+    ) {
+      setLayered(false);
+    }
+  }, [hidden, layered, layerSize, host]);
   // Each opening has a new layer, which says its size again. The app can
   // have turned in between.
   if (hidden && layerSize !== null) {
@@ -1491,7 +1515,7 @@ export function ReactNativeModal(props: ModalProps) {
   );
 
   const body = (
-    <>
+    <HostContext.Provider value={host}>
       {backdrop}
       {avoidKeyboard ? (
         <KeyboardAvoidingView
@@ -1522,7 +1546,7 @@ export function ReactNativeModal(props: ModalProps) {
           {content}
         </Layer>
       )}
-    </>
+    </HostContext.Provider>
   );
 
   if (!coverScreen) {

@@ -6,6 +6,7 @@ import {
   it,
   jest,
 } from '@jest/globals';
+import { Activity } from 'react';
 import { act, render, screen } from '@testing-library/react-native';
 import { BackHandler, NativeModules, Platform, Text } from 'react-native';
 
@@ -113,6 +114,8 @@ beforeEach(() => {
 afterEach(() => {
   setNativeDriver(null);
   setNativeEngine(true);
+  // Also what a test that failed did not put back.
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 
@@ -383,6 +386,58 @@ describe('stackable', () => {
     expect(layerView()).not.toBeNull();
     expect(screen.getByText('first')).toBeTruthy();
     expect(screen.getByText('second')).toBeTruthy();
+    platform.restore();
+  });
+
+  it('stays in a layer on Android under a modal that is declared inside it', async () => {
+    setNativeDriver(driverWith(true));
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    // Both open in one update. The window of the modal inside is over the
+    // layer, which is where that modal belongs.
+    await render(
+      <Modal isVisible stackable useNativeDriver={false}>
+        <Text>outside</Text>
+        <Modal isVisible useNativeDriver={false}>
+          <Text>inside</Text>
+        </Modal>
+      </Modal>
+    );
+    await advance(SETTLE);
+    expect(layerView()).not.toBeNull();
+    expect(screen.getByText('outside')).toBeTruthy();
+    expect(screen.getByText('inside')).toBeTruthy();
+    platform.restore();
+  });
+
+  it('stays in its layer on Android when React shows its screen again', async () => {
+    setNativeDriver(driverWith(true));
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    const tree = (mode: 'visible' | 'hidden', regular: boolean) => (
+      <>
+        <Modal isVisible={regular} useNativeDriver={false}>
+          <Text>regular</Text>
+        </Modal>
+        <Activity mode={mode}>
+          <Modal isVisible stackable useNativeDriver={false}>
+            <Text>layered</Text>
+          </Modal>
+        </Activity>
+      </>
+    );
+    const view = await render(tree('visible', false));
+    await size(400, 800);
+    await advance(SETTLE);
+    // A modal without the prop opens later, over the layer.
+    await view.rerender(tree('visible', true));
+    await advance(SETTLE);
+    expect(layerView()).not.toBeNull();
+
+    // A navigator that freezes a screen hides it and shows it again. React
+    // then runs the layout effects of the screen again: the modal is on
+    // screen already, and must not start over in a native modal window.
+    await view.rerender(tree('hidden', true));
+    await view.rerender(tree('visible', true));
+    expect(layerView()).not.toBeNull();
     platform.restore();
   });
 
