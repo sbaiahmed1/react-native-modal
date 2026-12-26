@@ -66,6 +66,7 @@ const SettingsContext = createContext<{
 });
 
 const KNOB = 56;
+const KNOB_MARGIN = 4;
 
 /** A knob that follows a pan of gesture handler, and goes back on release. */
 function DragTrack({ name }: { name: string }) {
@@ -74,7 +75,8 @@ function DragTrack({ name }: { name: string }) {
   const [drags, setDrags] = useState(0);
   const pan = usePanGesture({
     onUpdate: (event) => {
-      const max = Math.max(width - KNOB, 0);
+      // The knob stops at the end of the track, with its margin.
+      const max = Math.max(width - KNOB - 2 * KNOB_MARGIN, 0);
       setOffset(Math.min(Math.max(event.translationX, 0), max));
     },
     onDeactivate: () => {
@@ -129,6 +131,7 @@ function Gestures({ name }: { name: string }) {
       <View style={styles.pills}>
         <TapPill name={name} />
         <GesturePressable
+          accessibilityRole="button"
           onPress={() => setPresses((value) => value + 1)}
           style={styles.pill}
           testID={`${name}-press`}
@@ -253,7 +256,7 @@ function HomeScreen() {
             first
             note={
               hasNativeCode
-                ? 'Shows each modal in a layer of the library, not in a native modal window'
+                ? 'Shows each modal in a layer of the library, not in a native modal window. It needs the native engine, which Developer tools on the first page turns on and off'
                 : 'Not in this build: it needs a development build'
             }
             onValueChange={() => toggle('stackable')}
@@ -548,7 +551,7 @@ const styles = StyleSheet.create({
   knob: {
     width: KNOB,
     height: 36,
-    marginHorizontal: 4,
+    marginHorizontal: KNOB_MARGIN,
     borderRadius: 10,
     backgroundColor: colors.accent,
     alignItems: 'center',

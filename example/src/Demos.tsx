@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import {
   Modal as CoreModal,
+  NativeModules,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +16,9 @@ import type { AnimationName, ModalProps } from '@sbaiahmed1/react-native-modal';
 
 import { block } from './benchmark';
 import { Button, Card, colors, styles as ui } from './ui';
+
+// Whether the app was built with the native code of the library.
+const hasNativeCode = NativeModules.SbaiahmedModal != null;
 
 export type DemoId =
   | 'playground'
@@ -264,6 +269,14 @@ export function Demos({
             With stackable, a second modal can open on top of this one. On iOS,
             two native modal windows cannot.
           </Text>
+          {hasNativeCode || Platform.OS === 'web' ? null : (
+            <Text style={ui.text}>
+              This build has no native code, so stackable does nothing here.
+              {Platform.OS === 'ios'
+                ? ' The second modal does not open.'
+                : ' The second modal opens in a native modal window.'}
+            </Text>
+          )}
           <Button
             label="Open a second modal"
             onPress={() => setSecond(true)}
