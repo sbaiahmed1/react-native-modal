@@ -33,9 +33,11 @@ import java.util.WeakHashMap
 internal class LayerView(private val reactContext: ThemedReactContext) : ViewGroup(reactContext) {
   private val container = LayerContainer(reactContext, this)
   private var target: ViewGroup? = null
-  // A view is made for each opening of a modal: this is the place of the
-  // opening among the others.
-  private val opening = LayerStack.nextOpening()
+  // The place of this opening among the others, from when the layer first
+  // came on screen. Not from when the view was made: React Native makes the
+  // view of a modal that is declared inside another one before the view of
+  // that other one, and it has to be over it.
+  private var opening = 0L
 
   override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
 
@@ -122,6 +124,9 @@ internal class LayerView(private val reactContext: ThemedReactContext) : ViewGro
     }
     detach()
     target = area
+    if (opening == 0L) {
+      opening = LayerStack.nextOpening()
+    }
     // Under the layers that opened after this one. A layer that comes back
     // with its screen, after a navigator had taken the screen away, is not
     // the last to open because it is the last to come back.
