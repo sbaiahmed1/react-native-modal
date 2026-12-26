@@ -150,7 +150,10 @@ export const toProgram = (
     // The animation leaves the opacity to the style of the owner.
     if (ownerOpacity == null) {
       opacity = { property: 'opacity', value: 1 };
-    } else if (typeof ownerOpacity === 'number') {
+    } else if (
+      typeof ownerOpacity === 'number' &&
+      Number.isFinite(ownerOpacity)
+    ) {
       opacity = { property: 'opacity', value: ownerOpacity };
     } else {
       return null;

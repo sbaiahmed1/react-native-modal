@@ -124,6 +124,14 @@ describe('pose', () => {
     expect(toProgram(slide, 'in', null, new Animated.Value(1))).toBeNull();
   });
 
+  it('leaves to Animated an opacity of the owner that is no number', () => {
+    const slide = resolveAnimation('slideInUp', 'in', SIZE);
+    // A program with such a value in it would never be the same as itself.
+    expect(toProgram(slide, 'in', null, NaN)).toBeNull();
+    expect(toProgram(slide, 'in', null, Infinity)).toBeNull();
+    expect(toProgram(slide, 'in', null, '0.5')).toBeNull();
+  });
+
   it('encodes a program as numbers', () => {
     const program = toProgram(
       compile({

@@ -11,7 +11,7 @@ import { BackHandler, NativeModules, Platform, Text } from 'react-native';
 
 import Modal, { setNativeEngine } from '../index';
 import type { ModalProps } from '../index';
-import { hasLayer, setNativeDriver } from '../native';
+import { getNativeDriver, hasLayer, setNativeDriver } from '../native';
 import type { NativeDriver } from '../native';
 
 const advance = async (ms: number) => {
@@ -273,6 +273,10 @@ describe('stackable', () => {
         {content}
       </Modal>
     );
+    // Not before the layer is on screen: a modal that is declared in a
+    // screen that is not shown would take the press and show nothing.
+    expect(listen).not.toHaveBeenCalled();
+    await size(400, 800);
     expect(listen).toHaveBeenCalledTimes(1);
     const [name, pressBack] = listen.mock.calls[0]!;
     expect(name).toBe('hardwareBackPress');
@@ -360,8 +364,12 @@ describe('stackable', () => {
     };
     const native = { hasLayer: () => true };
     expect(withApp(native, 88)).toBe(true);
+    // Native code also places the content itself there, and only there.
+    expect(getNativeDriver()?.poses).toBe(true);
     expect(withApp(native, 89)).toBe(false);
+    expect(getNativeDriver()?.poses).toBe(false);
     expect(withApp(native, 87)).toBe(false);
+    expect(getNativeDriver()?.poses).toBe(false);
     // An app built before the library had the view.
     expect(withApp({}, 88)).toBe(false);
     expect(withApp(undefined, 88)).toBe(false);
@@ -403,6 +411,38 @@ describe('stackable', () => {
     await size(400, 800);
     expect(listen).toHaveBeenCalledTimes(2);
     listen.mockRestore();
+  });
+
+  it('says that it is gone on iOS when the prop was taken away while it was shown', async () => {
+    setNativeDriver(driverWith(true));
+    const { calls, props } = lifecycle();
+    const tree = (isVisible: boolean, stackable: boolean) => (
+      <Modal
+        isVisible={isVisible}
+        stackable={stackable}
+        useNativeDriver={false}
+        {...props}
+      >
+        {content}
+      </Modal>
+    );
+    const view = await render(tree(true, true));
+    await size(400, 800);
+    await advance(SETTLE);
+
+    // It stays in its layer until it is hidden, and it is the layer that
+    // says that it is gone: no native modal was shown to say so.
+    await view.rerender(tree(true, false));
+    await view.rerender(tree(false, false));
+    await advance(SETTLE);
+    expect(calls).toEqual([
+      'willShow',
+      'onShow',
+      'show',
+      'willHide',
+      'hide',
+      'onDismiss',
+    ]);
   });
 
   it('only changes the way it is shown while it is hidden', async () => {

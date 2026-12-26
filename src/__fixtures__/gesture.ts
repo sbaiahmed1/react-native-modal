@@ -33,33 +33,40 @@ export const touch = (start: Point, startTime = 1000) => {
 
   const handlers = () => contentOf().props as Handlers;
 
-  const event = () => ({
-    nativeEvent: {
-      touches: down ? [{ pageX: current.x, pageY: current.y }] : [],
-      pageX: current.x,
-      pageY: current.y,
-      timestamp: time,
-    },
-    touchHistory: {
-      numberActiveTouches: down ? fingers : 0,
-      indexOfSingleActiveTouch: 0,
-      mostRecentTimeStamp: time,
-      touchBank: [
-        {
-          touchActive: down,
-          startPageX: start.x,
-          startPageY: start.y,
-          startTimeStamp: startTime,
-          currentPageX: current.x,
-          currentPageY: current.y,
-          currentTimeStamp: time,
-          previousPageX: previous.x,
-          previousPageY: previous.y,
-          previousTimeStamp: time - 16,
-        },
-      ],
-    },
-  });
+  // Every finger that is down is at the same point: the tests only need how
+  // many there are.
+  const event = () => {
+    const active = down ? fingers : 0;
+    const record = () => ({
+      touchActive: down,
+      startPageX: start.x,
+      startPageY: start.y,
+      startTimeStamp: startTime,
+      currentPageX: current.x,
+      currentPageY: current.y,
+      currentTimeStamp: time,
+      previousPageX: previous.x,
+      previousPageY: previous.y,
+      previousTimeStamp: time - 16,
+    });
+    return {
+      nativeEvent: {
+        touches: Array.from({ length: active }, () => ({
+          pageX: current.x,
+          pageY: current.y,
+        })),
+        pageX: current.x,
+        pageY: current.y,
+        timestamp: time,
+      },
+      touchHistory: {
+        numberActiveTouches: active,
+        indexOfSingleActiveTouch: 0,
+        mostRecentTimeStamp: time,
+        touchBank: Array.from({ length: Math.max(fingers, 1) }, record),
+      },
+    };
+  };
 
   const grant = (now: unknown) => {
     responder = true;

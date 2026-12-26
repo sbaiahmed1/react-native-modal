@@ -23,15 +23,37 @@ import { encodeProgram, toProgram } from '../pose';
 import { resolveAnimation } from '../animations';
 import { contentOf, touch } from '../__fixtures__/gesture';
 
-// The views of the Jest preset have no native handle.
+// The views of the Jest preset have no native handle. Every view gets the
+// same one, unless a test asks to tell the views apart: each view then gets
+// a handle of its own.
 const VIEW_TAG = 42;
+const mockTags = {
+  distinct: false,
+  next: 100,
+  known: new WeakMap<object, number>(),
+};
 jest.mock('react-native/Libraries/ReactNative/RendererProxy', () => ({
   ...(jest.requireActual(
     'react-native/Libraries/ReactNative/RendererProxy'
   ) as object),
   // Like the real one, it gives a number back as it is.
-  findNodeHandle: (view: unknown) =>
-    typeof view === 'number' ? view : view == null ? null : 42,
+  findNodeHandle: (view: unknown) => {
+    if (typeof view === 'number') {
+      return view;
+    }
+    if (view == null) {
+      return null;
+    }
+    if (!mockTags.distinct) {
+      return 42;
+    }
+    let tag = mockTags.known.get(view as object);
+    if (tag === undefined) {
+      tag = mockTags.next++;
+      mockTags.known.set(view as object, tag);
+    }
+    return tag;
+  },
 }));
 
 type Mock = jest.Mock<(...args: any[]) => any>;
@@ -165,6 +187,9 @@ beforeEach(() => {
 afterEach(() => {
   setNativeDriver(null);
   setNativeEngine(true);
+  mockTags.distinct = false;
+  mockTags.next = 100;
+  mockTags.known = new WeakMap();
   global.requestAnimationFrame = realRequestAnimationFrame;
   jest.useRealTimers();
 });
@@ -455,8 +480,21 @@ describe('native swipe', () => {
   it('dims the backdrop from JavaScript when it is on the JS driver', async () => {
     const { driver } = fakeDriver({ left: { offset: 100, shown: 0.9 } });
     setNativeDriver(driver);
-    await show({ useNativeDriverForBackdrop: false });
+    await show({
+      useNativeDriverForBackdrop: false,
+      backdropTestID: 'backdrop',
+    });
     await verify();
+    // The view that fades, inside the backdrop that is pressed.
+    const dimmed = () =>
+      StyleSheet.flatten(
+        screen
+          .getByTestId('backdrop')
+          .children.map((child) =>
+            typeof child === 'string' ? null : child.props.style
+          )
+      ).opacity as number;
+    const atRest = dimmed();
 
     const finger = touch({ x: 100, y: 200 });
     await finger.down();
@@ -465,6 +503,8 @@ describe('native swipe', () => {
     const [offset] = attached();
     await finger.move({ x: 100, y: 300 });
     expect(valuesSetOn(offset!.tag)).toEqual([50]);
+    // JavaScript dims the backdrop on every move: no event does it.
+    expect(dimmed()).toBeCloseTo(atRest * (1 - 100 / (HEIGHT - 200)));
   });
 
   it('takes the swipe back when a second finger lands', async () => {
@@ -781,6 +821,60 @@ describe('native entrance and exit', () => {
     warn.mockRestore();
   });
 
+  it('plays the whole entrance in JavaScript after native code moved nothing', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const { driver, ends } = fakeDriver();
+    setNativeDriver(driver);
+    const modal = await mount();
+    jest.clearAllMocks();
+    await modal.open();
+    // Native code tried for a while before it gave up. Nothing moved in
+    // that time: it is no part of the entrance.
+    await advance(200);
+    await act(async () => ends[0]!('undelivered'));
+    // The content and the backdrop, 300 ms each: 18 frames and the end.
+    expect(
+      native.startAnimatingNode!.mock.calls.map(
+        ([, , config]) => (config.frames as number[]).length
+      )
+    ).toEqual([19, 19]);
+    warn.mockRestore();
+  });
+
+  it('follows the content when React replaces its view', async () => {
+    mockTags.distinct = true;
+    const { driver, play, stop, ends, calls } = fakeDriver();
+    setNativeDriver(driver);
+    const tree = (isVisible: boolean, avoidKeyboard: boolean) => (
+      <Modal
+        isVisible={isVisible}
+        avoidKeyboard={avoidKeyboard}
+        swipeDirection="down"
+      >
+        {content}
+      </Modal>
+    );
+    await render(tree(false, false));
+    await answerProbe();
+    await screen.rerender(tree(true, false));
+    const first = play.mock.calls[0]![0];
+    await act(async () => ends[0]!('finished'));
+    expect(calls).toContain(`watch ${first}`);
+
+    // The view that avoids the keyboard goes around the content: React
+    // makes a new view for the content.
+    await screen.rerender(tree(true, true));
+    expect(stop).toHaveBeenCalledWith(first, true);
+    expect(calls).toContain(`unwatch ${first}`);
+
+    await screen.rerender(tree(false, true));
+    expect(play).toHaveBeenCalledTimes(2);
+    const second = play.mock.calls[1]![0];
+    expect(second).not.toBe(first);
+    expect(calls).toContain(`watch ${second}`);
+    expect(play.mock.calls[1]![1]).toMatchObject({ from: 1, to: 0 });
+  });
+
   it('settles by itself when native code never answers', async () => {
     const { driver, stop } = fakeDriver();
     setNativeDriver(driver);
@@ -912,6 +1006,27 @@ describe('native animation engine', () => {
     expect(screen.queryByText('content')).toBeNull();
   });
 
+  it('keeps the content where it is rendered when the entrance is reversed', async () => {
+    const { driver, play } = fakeDriver({ poses: true });
+    setNativeDriver(driver);
+    const modal = await mount();
+    await modal.open();
+    const entering = styleOf(contentOf());
+    expect(entering.transform).toEqual([{ translateY: HEIGHT }]);
+
+    // The owner hides the modal before the entrance ends. Native code plays
+    // the entrance backwards from where the content is: a new style from
+    // React would put the content at rest for a frame.
+    await modal.close();
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(play.mock.calls[1]![1]).toMatchObject({ to: 0 });
+    expect(styleOf(contentOf())).toEqual(entering);
+
+    // And shown again before it is gone.
+    await modal.open();
+    expect(styleOf(contentOf())).toEqual(entering);
+  });
+
   it('sends the opacity and the transform of the owner with the animation', async () => {
     const { driver, play, ends, pose } = fakeDriver({ poses: true });
     setNativeDriver(driver);
@@ -1029,11 +1144,15 @@ describe('native animation engine', () => {
   });
 
   it('gives the backdrop to native code with the content', async () => {
+    mockTags.distinct = true;
     const { driver, play } = fakeDriver({ poses: true });
     setNativeDriver(driver);
     const modal = await mount();
     await modal.open();
-    expect(play.mock.calls[0]![1].backdropTag).toBe(VIEW_TAG);
+    // The view of the backdrop, which is not the view of the content.
+    const [contentTag, entrance] = play.mock.calls[0]!;
+    expect(typeof entrance.backdropTag).toBe('number');
+    expect(entrance.backdropTag).not.toBe(contentTag);
 
     const other = fakeDriver({ poses: true });
     setNativeDriver(other.driver);
