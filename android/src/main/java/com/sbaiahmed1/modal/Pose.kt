@@ -100,7 +100,9 @@ internal class Program(private val ops: List<PoseOp>) {
         val code = numbers.getDouble(index).toInt()
         val count = numbers.getDouble(index + 1).toInt()
         index += 2
-        if (code < 0 || code >= NAMES.size || count < 1 || index + 2 * count > total) {
+        // Written so that a count that is far too large cannot wrap around
+        // and pass.
+        if (code < 0 || code >= NAMES.size || count < 1 || count > (total - index) / 2) {
           return NONE
         }
         val start = index

@@ -177,7 +177,7 @@ static SbaiahmedProgram SbaiahmedParseProgram(NSArray *numbers)
     NSInteger code = [numbers[index] integerValue];
     NSInteger count = [numbers[index + 1] integerValue];
     index += 2;
-    if (code < 0 || code >= kPoseNameCount || count < 1 || index + 2 * (NSUInteger)count > total) {
+    if (code < 0 || code >= kPoseNameCount || count < 1 || (NSUInteger)count > (total - index) / 2) {
       return {};
     }
     SbaiahmedPoseOp op;
