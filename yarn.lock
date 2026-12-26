@@ -3764,7 +3764,7 @@ __metadata:
     typescript: "npm:^6.0.3"
   peerDependencies:
     react: ">=18.0.0"
-    react-native: ">=0.74.0"
+    react-native: ">=0.81.0"
   dependenciesMeta:
     lefthook:
       built: true
