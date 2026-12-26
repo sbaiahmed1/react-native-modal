@@ -353,6 +353,10 @@ struct SbaiahmedTrack {
   // Where the finger is, in the coordinates JavaScript gets as pageX, pageY.
   CGPoint _page;
   BOOL _following;
+  // Whether the touch that is followed is over. JavaScript can ask for the
+  // end of it later, after another touch has begun: that one is not followed
+  // from where this one started.
+  BOOL _over;
   NSInteger _direction;
   double _x0;
   double _y0;
@@ -442,6 +446,8 @@ struct SbaiahmedTrack {
   if (first && _touches.count == 1) {
     UITouch *touch = _touches.anyObject;
     [self findTouchRoot];
+    // What is still followed belongs to the touch before this one.
+    _over = _following;
     _single = YES;
     _startMs = touch.timestamp * 1000;
     _page = [self pageOfTouch:touch];
@@ -459,7 +465,7 @@ struct SbaiahmedTrack {
     return;
   }
   _page = [self pageOfTouch:_touches.anyObject];
-  if (_following) {
+  if (_following && !_over) {
     [self emit];
   }
 }
@@ -552,7 +558,7 @@ struct SbaiahmedTrack {
 {
   {
     std::lock_guard<std::mutex> lock(_mutex);
-    if (!_following || !_single) {
+    if (!_following || !_single || _over) {
       return;
     }
     [self emit];
@@ -580,6 +586,7 @@ struct SbaiahmedTrack {
       return NO;
     }
     _following = YES;
+    _over = NO;
     _direction = direction;
     _x0 = x0;
     _y0 = y0;

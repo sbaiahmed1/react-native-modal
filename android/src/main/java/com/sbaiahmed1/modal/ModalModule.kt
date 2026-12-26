@@ -48,6 +48,10 @@ class ModalModule(reactContext: ReactApplicationContext) :
     var moved = false
     var offset = 0.0
     var shown = 1.0
+    // Whether the touch that is followed is over. JavaScript can ask for the
+    // end of it later, after another touch has begun: that one is not
+    // followed from where this one started.
+    var over = false
   }
 
   // UI thread only.
@@ -366,6 +370,8 @@ class ModalModule(reactContext: ReactApplicationContext) :
       when (type) {
         TouchEventType.START ->
           if (motion.actionMasked == MotionEvent.ACTION_DOWN) {
+            // What is still followed belongs to the touch before this one.
+            follow?.over = true
             single = true
             downTime = motion.eventTime
             setPage(motion)
@@ -376,7 +382,7 @@ class ModalModule(reactContext: ReactApplicationContext) :
           if (single) {
             if (motion.pointerCount == 1) {
               setPage(motion)
-              follow?.let { emit(it) }
+              follow?.takeUnless { it.over }?.let { emit(it) }
             } else {
               single = false
             }
@@ -441,7 +447,7 @@ class ModalModule(reactContext: ReactApplicationContext) :
   private fun catchUp(remaining: Int) {
     synchronized(lock) {
       val current = follow ?: return
-      if (!single) {
+      if (!single || current.over) {
         return
       }
       emit(current)
