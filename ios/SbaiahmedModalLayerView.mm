@@ -28,6 +28,9 @@ using namespace facebook::react;
 @property (nonatomic, copy, nullable) void (^onSize)(CGSize size);
 // The view that stays where the modal is declared.
 @property (nonatomic, weak, nullable) UIResponder *owner;
+// The place of the opening of the modal among the others. 0 before the
+// modal is on screen for the first time.
+@property (nonatomic, assign) NSUInteger opening;
 
 @end
 
@@ -160,7 +163,29 @@ using namespace facebook::react;
   [_container removeFromSuperview];
   [_container forgetSize];
   _container.frame = window.bounds;
-  [window addSubview:_container];
+  if (_container.opening == 0) {
+    // Main thread only.
+    static NSUInteger lastOpening = 0;
+    _container.opening = ++lastOpening;
+  }
+  // Under the layers that opened after this one. A layer that comes back
+  // with its screen, after a navigator had taken the screen away, is not
+  // the last to open because it is the last to come back. The layers of a
+  // window are in the order they opened, so the first one found is the
+  // lowest of those.
+  UIView *above = nil;
+  for (UIView *sibling in window.subviews) {
+    if ([sibling isKindOfClass:[SbaiahmedModalLayerContainer class]] &&
+        ((SbaiahmedModalLayerContainer *)sibling).opening > _container.opening) {
+      above = sibling;
+      break;
+    }
+  }
+  if (above != nil) {
+    [window insertSubview:_container belowSubview:above];
+  } else {
+    [window addSubview:_container];
+  }
   [_container setNeedsLayout];
   UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, _container);
 }
@@ -221,6 +246,8 @@ using namespace facebook::react;
 {
   [super prepareForRecycle];
   [self detach];
+  // React Native uses the view again for another opening.
+  _container.opening = 0;
 }
 
 @end

@@ -33,6 +33,9 @@ import java.util.WeakHashMap
 internal class LayerView(private val reactContext: ThemedReactContext) : ViewGroup(reactContext) {
   private val container = LayerContainer(reactContext, this)
   private var target: ViewGroup? = null
+  // A view is made for each opening of a modal: this is the place of the
+  // opening among the others.
+  private val opening = LayerStack.nextOpening()
 
   override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
 
@@ -119,14 +122,18 @@ internal class LayerView(private val reactContext: ThemedReactContext) : ViewGro
     }
     detach()
     target = area
+    // Under the layers that opened after this one. A layer that comes back
+    // with its screen, after a navigator had taken the screen away, is not
+    // the last to open because it is the last to come back.
     area.addView(
       container,
+      LayerStack.indexFor(area, opening),
       ViewGroup.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,
         ViewGroup.LayoutParams.MATCH_PARENT,
       ),
     )
-    LayerStack.add(area, container)
+    LayerStack.add(area, container, opening)
     // A container that comes back keeps its size, and Android does not say
     // it again. JavaScript has to learn that the layer is on screen again.
     if (container.width > 0 && container.height > 0) {
@@ -262,17 +269,35 @@ internal class LayerContainer(
  * long as a layer is shown.
  */
 internal object LayerStack {
+  // The layers of each area, in the order their modals opened.
   private val layers = WeakHashMap<ViewGroup, MutableList<View>>()
+  private val openings = WeakHashMap<View, Long>()
+  private var lastOpening = 0L
   // What each hidden view was set to before.
   private val hidden = WeakHashMap<View, Int>()
 
-  fun add(area: ViewGroup, container: View) {
-    layers.getOrPut(area) { mutableListOf() }.add(container)
+  /** The place of a new opening: after every one before it. UI thread. */
+  fun nextOpening(): Long = ++lastOpening
+
+  // The first layer of the area that opened after `opening`, if any.
+  private fun firstAfter(area: ViewGroup, opening: Long): View? =
+    layers[area]?.firstOrNull { (openings[it] ?: 0L) > opening }
+
+  /** Where in the area a layer goes: -1 is on top of everything. */
+  fun indexFor(area: ViewGroup, opening: Long): Int =
+    firstAfter(area, opening)?.let { area.indexOfChild(it) } ?: -1
+
+  fun add(area: ViewGroup, container: View, opening: Long) {
+    val shown = layers.getOrPut(area) { mutableListOf() }
+    val at = shown.indexOfFirst { (openings[it] ?: 0L) > opening }
+    openings[container] = opening
+    if (at < 0) shown.add(container) else shown.add(at, container)
     apply(area)
   }
 
   fun remove(area: ViewGroup, container: View) {
     layers[area]?.remove(container)
+    openings.remove(container)
     restore(container)
     apply(area)
   }
