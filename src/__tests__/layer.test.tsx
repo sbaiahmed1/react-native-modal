@@ -317,6 +317,75 @@ describe('stackable', () => {
     platform.restore();
   });
 
+  it('opens in a native modal on Android when a modal before it opens with it', async () => {
+    setNativeDriver(driverWith(true));
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    const tree = (shown: boolean) => (
+      <>
+        <Modal isVisible={shown} useNativeDriver={false}>
+          <Text>first</Text>
+        </Modal>
+        <Modal isVisible={shown} stackable useNativeDriver={false}>
+          <Text>second</Text>
+        </Modal>
+      </>
+    );
+    // Both are shown from the start. The second one comes last, so it has
+    // to be over the first: a layer would be under the window of the first.
+    const view = await render(tree(true));
+    await advance(SETTLE);
+    expect(layerView()).toBeNull();
+    expect(screen.getByText('first')).toBeTruthy();
+    expect(screen.getByText('second')).toBeTruthy();
+
+    // And when both open in one update later.
+    await view.rerender(tree(false));
+    await advance(SETTLE);
+    expect(screen.queryByText('second')).toBeNull();
+    await view.rerender(tree(true));
+    await advance(SETTLE);
+    expect(layerView()).toBeNull();
+    expect(screen.getByText('second')).toBeTruthy();
+
+    // Alone, it is a layer again.
+    await view.rerender(tree(false));
+    await advance(SETTLE);
+    await view.rerender(
+      <>
+        <Modal isVisible={false} useNativeDriver={false}>
+          <Text>first</Text>
+        </Modal>
+        <Modal isVisible stackable useNativeDriver={false}>
+          <Text>second</Text>
+        </Modal>
+      </>
+    );
+    expect(layerView()).not.toBeNull();
+    platform.restore();
+  });
+
+  it('stays in a layer on Android under a modal that opens with it, after it', async () => {
+    setNativeDriver(driverWith(true));
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    // The modal without the prop comes last: its window is over the layer,
+    // which is the order of the two.
+    await render(
+      <>
+        <Modal isVisible stackable useNativeDriver={false}>
+          <Text>first</Text>
+        </Modal>
+        <Modal isVisible useNativeDriver={false}>
+          <Text>second</Text>
+        </Modal>
+      </>
+    );
+    await advance(SETTLE);
+    expect(layerView()).not.toBeNull();
+    expect(screen.getByText('first')).toBeTruthy();
+    expect(screen.getByText('second')).toBeTruthy();
+    platform.restore();
+  });
+
   it('opens in a layer on iOS beside a modal without the prop', async () => {
     setNativeDriver(driverWith(true));
     const view = await render(

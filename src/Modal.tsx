@@ -376,7 +376,7 @@ export function ReactNativeModal(props: ModalProps) {
   // With `stackable`, the modal is shown in a layer of the library over the
   // app, where React Native would open a native modal window. iOS only shows
   // one such window at a time. Like the drivers, this can only change while
-  // nothing is on screen.
+  // nothing of the modal is on screen.
   const wantsLayer =
     stackable &&
     coverScreen &&
@@ -390,7 +390,9 @@ export function ReactNativeModal(props: ModalProps) {
     setLayered(wantsLayer);
   }
   const inNativeModal = coverScreen && !layered && !hidden;
-  useEffect(() => {
+  // A layout effect: a modal that opens in the same update, after this one
+  // in the tree, sees the count in its own layout effect below.
+  useLayoutEffect(() => {
     if (!inNativeModal) {
       return;
     }
@@ -399,6 +401,21 @@ export function ReactNativeModal(props: ModalProps) {
       nativeModalsShown -= 1;
     };
   }, [inNativeModal]);
+  // A modal without the prop can open in the same update as this one. If it
+  // comes before this one in the tree, its window opens under this modal,
+  // so this modal needs a window of its own too: its layer would be under
+  // that window. Nothing of the layer is on screen yet, so it can still
+  // change. A modal that comes after this one is over it, layer or not.
+  useLayoutEffect(() => {
+    if (
+      !hidden &&
+      layered &&
+      Platform.OS === 'android' &&
+      nativeModalsShown > 0
+    ) {
+      setLayered(false);
+    }
+  }, [hidden, layered]);
   // The size of the area that the layer covers, once native code has said.
   const [layerSize, setLayerSize] = useState<{
     width: number;
