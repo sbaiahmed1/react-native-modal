@@ -525,6 +525,80 @@ describe('stackable', () => {
     platform.restore();
   });
 
+  it('takes the back button on top even with nothing to do with it', async () => {
+    setNativeDriver(driverWith(true));
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    type Listener = Parameters<typeof BackHandler.addEventListener>[1];
+    const listeners: Listener[] = [];
+    const listen = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockImplementation((_name, listener) => {
+        listeners.push(listener);
+        return {
+          remove: () => {
+            listeners.splice(listeners.indexOf(listener), 1);
+          },
+        };
+      });
+    const pressBack = () =>
+      [...listeners]
+        .reverse()
+        .some((listener) => (listener as () => unknown)() === true);
+    const under = jest.fn();
+    const tree = (top: boolean) => (
+      <>
+        <Modal
+          isVisible
+          stackable
+          useNativeDriver={false}
+          onBackButtonPress={under}
+        >
+          <Text>under</Text>
+        </Modal>
+        <Modal isVisible={top} stackable useNativeDriver={false}>
+          <Text>top</Text>
+        </Modal>
+      </>
+    );
+    const view = await render(tree(false));
+    await size(400, 800);
+    await view.rerender(tree(true));
+    const layers = () => {
+      const found: Rendered[] = [];
+      const collect = (node: Rendered | string | null) => {
+        if (node === null || typeof node === 'string') {
+          return;
+        }
+        if (node.type === 'SbaiahmedModalLayer') {
+          found.push(node);
+        }
+        (node.children ?? []).forEach(collect);
+      };
+      const json = screen.toJSON() as Rendered | Rendered[] | null;
+      (Array.isArray(json) ? json : [json]).forEach(collect);
+      return found;
+    };
+    await act(async () => {
+      (layers()[1]!.props.onSize as Handler)({
+        nativeEvent: { width: 400, height: 800 },
+      });
+    });
+
+    // The window of a native modal takes the press whatever the modal does
+    // with it. So does the layer on top: the press is not for the modal
+    // under it, nor for the app.
+    expect(pressBack()).toBe(true);
+    expect(under).not.toHaveBeenCalled();
+
+    // Once the modal on top is gone, the press is for the other one.
+    await view.rerender(tree(false));
+    await advance(SETTLE);
+    expect(pressBack()).toBe(true);
+    expect(under).toHaveBeenCalledTimes(1);
+    listen.mockRestore();
+    platform.restore();
+  });
+
   it('opens in a layer on iOS beside a modal without the prop', async () => {
     setNativeDriver(driverWith(true));
     const view = await render(

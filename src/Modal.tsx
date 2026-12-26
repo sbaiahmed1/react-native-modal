@@ -1094,12 +1094,22 @@ export function ReactNativeModal(props: ModalProps) {
       'hardwareBackPress',
       () => {
         const handler = latest.current.onBackButtonPress;
-        if (!handler || !latest.current.isVisible) {
+        if (!latest.current.isVisible) {
           return false;
         }
-        // React Native asks the modal that listened last first. After a
-        // screen came back, that is not always the one on top.
-        if (layer && !isTopLayer(layer)) {
+        if (layer) {
+          // React Native asks the modal that listened last first. After a
+          // screen came back, that is not always the one on top.
+          if (!isTopLayer(layer)) {
+            return false;
+          }
+          // The window of a native modal takes the press whatever the modal
+          // does with it. So does the layer on top: the press is not for
+          // what is under it.
+          handler?.();
+          return true;
+        }
+        if (!handler) {
           return false;
         }
         handler();
