@@ -638,6 +638,13 @@ export function ReactNativeModal(props: ModalProps) {
   const timelineTag = useRef<number | null>(null);
   // Whether native code plays the entrance and the exit of this opening.
   const plays = useRef<'native' | 'javascript' | null>(null);
+  // The entrance or the exit that native code is playing with a program:
+  // its phase, where it ends, and the program that native code has.
+  const nativePlay = useRef<{
+    phase: Phase;
+    to: number;
+    program: PoseProgram;
+  } | null>(null);
   const activeNativeSwipe = useRef<NativeSwipe | null>(null);
   // The content only gets this ref for native code. It keeps the ref that
   // the owner may have given.
@@ -962,8 +969,11 @@ export function ReactNativeModal(props: ModalProps) {
         true
       );
       let ended = false;
+      const played = posed ? latest.current.program : null;
+      nativePlay.current = played ? { phase, to, program: played } : null;
       const settle = () => {
         ended = true;
+        nativePlay.current = null;
         if (watchdog) {
           clearTimeout(watchdog);
           watchdog = null;
@@ -983,10 +993,7 @@ export function ReactNativeModal(props: ModalProps) {
           backdropDuration,
           backdropFrames: sampleEasing(DEFAULT_EASING, backdropDuration),
           wait: waits ? PRESENTATION_TIMEOUT : null,
-          program:
-            posed && latest.current.program
-              ? encodeProgram(latest.current.program)
-              : null,
+          program: played ? encodeProgram(played) : null,
           backdropTag: posed
             ? (findNodeHandle(backdropView.current) ?? null)
             : null,
@@ -999,6 +1006,7 @@ export function ReactNativeModal(props: ModalProps) {
             settle();
           } else if (result === 'undelivered' || result === 'unwritten') {
             ended = true;
+            nativePlay.current = null;
             if (watchdog) {
               clearTimeout(watchdog);
               watchdog = null;
@@ -1053,6 +1061,7 @@ export function ReactNativeModal(props: ModalProps) {
 
     return () => {
       cancelled = true;
+      nativePlay.current = null;
       whenPresented.current = null;
       stopWaitingForCheck?.();
       if (timeout) {
@@ -1081,13 +1090,25 @@ export function ReactNativeModal(props: ModalProps) {
     verifiedSince,
   ]);
 
-  // While the modal is shown, a change of the owner's style, or of the size
-  // of the window, changes where the content rests. Native code is the one
-  // that sets it.
+  // A change of the owner's style, or of the size of the window, changes
+  // where the content goes. Native code is the one that places it.
   useLayoutEffect(() => {
     const tag = timelineTag.current;
-    if (phase === 'visible' && engine && program && tag != null) {
+    if (!engine || !program || tag == null) {
+      return;
+    }
+    if (phase === 'visible') {
       engine.pose(tag, encodeProgram(program), 1);
+      return;
+    }
+    // An entrance or an exit that native code is playing goes on with the
+    // new program, from where it is. A play of another phase is about to be
+    // replaced, and the play that replaces it takes the new program itself.
+    const playing = nativePlay.current;
+    if (playing && playing.phase === phase && playing.program !== program) {
+      playing.program = program;
+      // If the play has just ended, the content is where it ends.
+      engine.pose(tag, encodeProgram(program), playing.to);
     }
   }, [phase, engine, program]);
 

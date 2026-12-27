@@ -135,10 +135,17 @@ class ModalModule(reactContext: ReactApplicationContext) :
     val tag = viewTag.toInt()
     val parsed = Program.parse(program)
     UiThreadUtil.runOnUiThread {
-      // A play that is running decides where the content is.
-      val playing = synchronized(lock) { timelines[tag]?.active == true }
-      if (!playing) {
+      val playing = synchronized(lock) { timelines[tag]?.takeIf { it.active } }
+      if (playing == null) {
         write(tag, parsed, progress, false)
+      } else if (!playing.program.isEmpty && !parsed.isEmpty) {
+        // A play that is running decides where the content is. It goes on
+        // with this program, from where it is: the owner changed its style,
+        // or the window changed its size, while the content was moving.
+        playing.program = parsed
+        if (playing.placed) {
+          write(tag, parsed, playing.content.value, false)
+        }
       }
     }
   }

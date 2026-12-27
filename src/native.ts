@@ -48,7 +48,11 @@ export type NativeDriver = {
     },
     onEnd: (result: PlayResult) => void
   ): void;
-  /** Places a view where a program puts it for a progress, at once. */
+  /**
+   * Places a view where a program puts it for a progress, at once. A play
+   * with a program that is running on the view takes the program instead,
+   * and goes on with it from where it is.
+   */
   pose(viewTag: number, program: number[], progress: number): void;
   /** Stops where it is. With `forget`, the position is dropped too. */
   stop(viewTag: number, forget: boolean): void;

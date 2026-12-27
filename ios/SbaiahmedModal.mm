@@ -824,11 +824,35 @@ struct SbaiahmedTrack {
     std::lock_guard<std::mutex> lock(_mutex);
     timeline = _timelines[tag];
   }
-  // A play that is running decides where the content is.
-  if (parsed.empty() || (timeline != nil && timeline->active)) {
+  if (parsed.empty()) {
     return;
   }
-  [self write:parsed progress:progress viewTag:tag check:NO];
+  if (timeline == nil || !timeline->active) {
+    [self write:parsed progress:progress viewTag:tag check:NO];
+    return;
+  }
+  // A play that is running decides where the content is. It goes on with
+  // this program, from where it is: the owner changed its style, or the
+  // window changed its size, while the content was moving.
+  if (timeline->program.empty()) {
+    return;
+  }
+  timeline->program = std::move(parsed);
+  if (!timeline->placed) {
+    // The play places the content with it when it starts.
+    return;
+  }
+  if (timeline->armed) {
+    double elapsedMs = (CACurrentMediaTime() - timeline->startTime) * 1000;
+    timeline->content.advance(elapsedMs);
+    timeline->backdrop.advance(elapsedMs);
+  }
+  [self write:timeline->program progress:timeline->content.value viewTag:tag check:NO];
+  if (timeline->overlay != nil || timeline->backdropOverlay != nil) {
+    // Core Animation still shows the poses of the program before this one.
+    // They are worked out again, on the same clock.
+    [self addOverlay:timeline viewTag:tag];
+  }
 }
 
 #pragma mark Entrance and exit

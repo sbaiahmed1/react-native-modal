@@ -1125,6 +1125,76 @@ describe('native animation engine', () => {
     expect(pose).toHaveBeenCalledTimes(1);
   });
 
+  it('gives a play that is running the new program of the owner', async () => {
+    const { driver, play, stop, pose, ends } = fakeDriver({ poses: true });
+    setNativeDriver(driver);
+    const style = { transform: [{ rotate: '0deg' }] };
+    const modal = await mount({ style });
+    await modal.open();
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(pose).not.toHaveBeenCalled();
+
+    // The owner turns the content while it comes in.
+    const turned = { transform: [{ rotate: '90deg' }] };
+    await modal.open({ style: turned });
+    // The entrance goes on: it is not stopped and played again.
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(stop).not.toHaveBeenCalled();
+    // It ends at 1, which is where the content is if it has just ended.
+    expect(pose).toHaveBeenCalledTimes(1);
+    expect(pose).toHaveBeenCalledWith(
+      VIEW_TAG,
+      programOf('slideInUp', 'in', turned.transform),
+      1
+    );
+    // An equal style is not sent again.
+    await modal.open({ style: { transform: [{ rotate: '90deg' }] } });
+    expect(pose).toHaveBeenCalledTimes(1);
+
+    // The exit gets its program with its own play.
+    await act(async () => ends[0]!('finished'));
+    pose.mockClear();
+    await modal.close({ style: turned });
+    expect(play.mock.calls[1]![1].program).toEqual(
+      programOf('slideOutDown', 'out', turned.transform)
+    );
+    expect(pose).not.toHaveBeenCalled();
+    // A new style during the exit goes to that play, which ends at 0.
+    const back = { transform: [{ rotate: '45deg' }] };
+    await modal.close({ style: back });
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(pose).toHaveBeenCalledTimes(1);
+    expect(pose).toHaveBeenCalledWith(
+      VIEW_TAG,
+      programOf('slideOutDown', 'out', back.transform),
+      0
+    );
+  });
+
+  it('gives the new program to the play that takes the content back', async () => {
+    const { driver, play, pose } = fakeDriver({ poses: true });
+    setNativeDriver(driver);
+    const modal = await mount({ style: { transform: [{ rotate: '0deg' }] } });
+    await modal.open();
+    // The owner hides the modal before the entrance ends, and turns the
+    // content at the same time.
+    const turned = { transform: [{ rotate: '90deg' }] };
+    await modal.close({ style: turned });
+    // The entrance was still running when the style changed.
+    expect(pose).toHaveBeenCalledTimes(1);
+    expect(pose).toHaveBeenCalledWith(
+      VIEW_TAG,
+      programOf('slideInUp', 'in', turned.transform),
+      1
+    );
+    // The play that replaces it runs the entrance backwards, turned too.
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(play.mock.calls[1]![1]).toMatchObject({
+      to: 0,
+      program: programOf('slideInUp', 'in', turned.transform),
+    });
+  });
+
   it('keeps the swipe on the view around the content', async () => {
     const { driver, ends } = fakeDriver({ poses: true });
     setNativeDriver(driver);
