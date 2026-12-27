@@ -52,6 +52,8 @@ class ModalModule(reactContext: ReactApplicationContext) :
     // end of it later, after another touch has begun: that one is not
     // followed from where this one started.
     var over = false
+    // The surface that the view is in, once the view is found.
+    var surfaceId = NO_SURFACE
   }
 
   // UI thread only.
@@ -143,10 +145,33 @@ class ModalModule(reactContext: ReactApplicationContext) :
 
   // Entrance and exit
 
+  // UI thread. The surface that a view is in, for the events about it.
+  private fun surfaceOf(viewTag: Int): Int {
+    if (viewTag < 0) {
+      return NO_SURFACE
+    }
+    val manager =
+      UIManagerHelper.getUIManager(reactApplicationContext, UIManagerType.FABRIC)
+        ?: return NO_SURFACE
+    val view =
+      try {
+        manager.resolveView(viewTag)
+      } catch (error: Throwable) {
+        null
+      } ?: return NO_SURFACE
+    val surface = UIManagerHelper.getSurfaceId(view)
+    return if (surface == -1) NO_SURFACE else surface
+  }
+
   // UI thread. Returns whether an animated value received the event.
-  private fun sendProgress(viewTag: Int, progress: Double, backdrop: Double): Boolean {
+  private fun sendProgress(
+    surfaceId: Int,
+    viewTag: Int,
+    progress: Double,
+    backdrop: Double,
+  ): Boolean {
     val found = dispatcher ?: return false
-    val event = ProgressEvent(viewTag, progress, backdrop, ignored)
+    val event = ProgressEvent(surfaceId, viewTag, progress, backdrop, ignored)
     found.dispatchEvent(event)
     return event.consumed
   }
@@ -207,7 +232,7 @@ class ModalModule(reactContext: ReactApplicationContext) :
       probeFrames -= 1
       busy = true
       // One value that arrives is enough.
-      if (sendProgress(-1, 1.0, 0.0)) {
+      if (sendProgress(NO_SURFACE, -1, 1.0, 0.0)) {
         probeFrames = 0
       }
     }
@@ -239,9 +264,19 @@ class ModalModule(reactContext: ReactApplicationContext) :
         }
       }
 
+      if (timeline.surfaceId == NO_SURFACE) {
+        timeline.surfaceId = surfaceOf(viewTag)
+      }
       if (!timeline.armed) {
         // The starting position, until an animated value takes it.
-        if (sendProgress(viewTag, timeline.content.value, timeline.backdrop.value)) {
+        if (
+          sendProgress(
+            timeline.surfaceId,
+            viewTag,
+            timeline.content.value,
+            timeline.backdrop.value,
+          )
+        ) {
           timeline.armed = true
           timeline.startNanos = frameTimeNanos
         } else if (++timeline.armAttempts >= ARM_FRAMES) {
@@ -256,7 +291,7 @@ class ModalModule(reactContext: ReactApplicationContext) :
       if (posed) {
         write(viewTag, timeline.program, timeline.content.value, false)
       }
-      sendProgress(viewTag, timeline.content.value, timeline.backdrop.value)
+      sendProgress(timeline.surfaceId, viewTag, timeline.content.value, timeline.backdrop.value)
       if (timeline.content.finished && timeline.backdrop.finished) {
         finish(timeline, RESULT_FINISHED)
       }
@@ -437,7 +472,12 @@ class ModalModule(reactContext: ReactApplicationContext) :
     current.offset = offset
     current.shown = 1 - travelled.coerceIn(0.0, 1.0)
     current.moved = true
-    dispatcher?.dispatchEvent(SwipeEvent(current.viewTag, current.offset, current.shown, ignored))
+    if (current.surfaceId == NO_SURFACE) {
+      current.surfaceId = surfaceOf(current.viewTag)
+    }
+    dispatcher?.dispatchEvent(
+      SwipeEvent(current.surfaceId, current.viewTag, current.offset, current.shown, ignored)
+    )
   }
 
   // After JavaScript asks to follow a touch, the position is sent again for a

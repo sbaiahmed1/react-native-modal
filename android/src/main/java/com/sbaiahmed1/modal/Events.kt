@@ -6,14 +6,21 @@ import com.facebook.react.uimanager.events.Event
 import com.facebook.react.uimanager.events.RCTModernEventEmitter
 
 /**
+ * The surface of an event about no view, or about a view that is not found.
+ * Not -1: React Native takes an event with -1 for one of the old architecture.
+ */
+internal const val NO_SURFACE = 0
+
+/**
  * An event that only React Native's Animated reads, on the UI thread. It does
  * not go to JavaScript, nor to anything else that listens to every event:
  * [ignored] holds those receivers.
  */
 internal abstract class AnimatedEvent<T : Event<T>>(
+  surfaceId: Int,
   viewTag: Int,
   private val ignored: Set<RCTModernEventEmitter>,
-) : Event<T>(0, viewTag) {
+) : Event<T>(surfaceId, viewTag) {
   /** Whether an animated value received the event. */
   var consumed = false
     private set
@@ -30,11 +37,12 @@ internal abstract class AnimatedEvent<T : Event<T>>(
 
 /** Where a swipe has put the content, and how much of the backdrop shows. */
 internal class SwipeEvent(
+  surfaceId: Int,
   viewTag: Int,
   private val offset: Double,
   private val shown: Double,
   ignored: Set<RCTModernEventEmitter>,
-) : AnimatedEvent<SwipeEvent>(viewTag, ignored) {
+) : AnimatedEvent<SwipeEvent>(surfaceId, viewTag, ignored) {
   // JavaScript attaches to "onSbaiahmedModalSwipe": Animated turns the "on"
   // into "top".
   override fun getEventName(): String = "topSbaiahmedModalSwipe"
@@ -49,11 +57,12 @@ internal class SwipeEvent(
 
 /** How far the entrance or the exit of a modal is. */
 internal class ProgressEvent(
+  surfaceId: Int,
   viewTag: Int,
   private val progress: Double,
   private val backdrop: Double,
   ignored: Set<RCTModernEventEmitter>,
-) : AnimatedEvent<ProgressEvent>(viewTag, ignored) {
+) : AnimatedEvent<ProgressEvent>(surfaceId, viewTag, ignored) {
   override fun getEventName(): String = "topSbaiahmedModalProgress"
 
   override fun getEventData(): WritableMap =
@@ -69,7 +78,7 @@ internal class ProgressEvent(
  * events to JavaScript. No animated value listens to this event, so whatever
  * receives it is not an animated value.
  */
-internal class ProbeEvent : Event<ProbeEvent>(0, -1) {
+internal class ProbeEvent : Event<ProbeEvent>(NO_SURFACE, -1) {
   val seen = HashSet<RCTModernEventEmitter>()
 
   override fun getEventName(): String = "topSbaiahmedModalNone"

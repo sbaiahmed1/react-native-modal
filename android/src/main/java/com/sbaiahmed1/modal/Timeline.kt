@@ -67,5 +67,7 @@ internal class Timeline {
   // Whether the view took the place it starts from.
   var placed = false
   var placeAttempts = 0
+  // The surface that the view is in, once the view is found.
+  var surfaceId = NO_SURFACE
   var onEnd: Callback? = null
 }
