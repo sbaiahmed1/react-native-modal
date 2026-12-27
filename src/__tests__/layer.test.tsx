@@ -606,6 +606,56 @@ describe('stackable', () => {
     platform.restore();
   });
 
+  it('lets a modal that is in place inside it answer the back button', async () => {
+    setNativeDriver(driverWith(true));
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    type Listener = Parameters<typeof BackHandler.addEventListener>[1];
+    const listeners: Listener[] = [];
+    const listen = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockImplementation((_name, listener) => {
+        listeners.push(listener);
+        return {
+          remove: () => {
+            listeners.splice(listeners.indexOf(listener), 1);
+          },
+        };
+      });
+    const pressBack = () =>
+      [...listeners]
+        .reverse()
+        .some((listener) => (listener as () => unknown)() === true);
+    const inside = jest.fn();
+    const tree = (inner: boolean) => (
+      <Modal isVisible stackable useNativeDriver={false}>
+        <Text>outside</Text>
+        <Modal
+          isVisible={inner}
+          coverScreen={false}
+          useNativeDriver={false}
+          onBackButtonPress={inside}
+        >
+          <Text>inside</Text>
+        </Modal>
+      </Modal>
+    );
+    // Both open in one update. The layer listens last, once it is on
+    // screen, so React Native asks it first: it passes the press on to the
+    // modal that is shown inside it.
+    const view = await render(tree(true));
+    await size(400, 800);
+    expect(pressBack()).toBe(true);
+    expect(inside).toHaveBeenCalledTimes(1);
+
+    // Without it, the layer takes the press itself.
+    await view.rerender(tree(false));
+    await advance(SETTLE);
+    expect(pressBack()).toBe(true);
+    expect(inside).toHaveBeenCalledTimes(1);
+    listen.mockRestore();
+    platform.restore();
+  });
+
   it('opens in a layer on iOS beside a modal without the prop', async () => {
     setNativeDriver(driverWith(true));
     const view = await render(

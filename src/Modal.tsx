@@ -124,7 +124,13 @@ let nativeModalsShown = 0;
 // A modal, for the modals that are declared inside its content. It counts
 // how many of them are in a native modal window: those windows are over this
 // modal whatever it is shown in, so they say nothing about where it opens.
-type Host = { parent: Host | null; nativeInside: number };
+type Host = {
+  parent: Host | null;
+  nativeInside: number;
+  // What the modals that are shown in place inside it do with the Android
+  // back button, the last one to be shown last.
+  backInside: Set<() => boolean>;
+};
 const HostContext = createContext<Host | null>(null);
 
 // The stackable modals whose layer is on screen. The Android back button is
@@ -418,6 +424,7 @@ export function ReactNativeModal(props: ModalProps) {
   const [host] = useState<Host>(() => ({
     parent: parentHost,
     nativeInside: 0,
+    backInside: new Set(),
   }));
   // A layout effect: a modal that opens in the same update, after this one
   // in the tree, sees the count in its own layout effect below.
@@ -1120,39 +1127,57 @@ export function ReactNativeModal(props: ModalProps) {
     if (layer) {
       shownLayers.add(layer);
     }
+    // What this modal does with the press, when it has something to do.
+    const answer = () => {
+      const handler = latest.current.onBackButtonPress;
+      if (!handler || !latest.current.isVisible) {
+        return false;
+      }
+      handler();
+      return true;
+    };
+    // A modal that is shown in place inside a stackable modal can listen
+    // before the layer of that modal is on screen. React Native then asks
+    // the layer first, and the layer passes the press on.
+    if (!layer) {
+      for (let above = parentHost; above; above = above.parent) {
+        above.backInside.add(answer);
+      }
+    }
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
-        const handler = latest.current.onBackButtonPress;
-        if (!latest.current.isVisible) {
+        if (!layer) {
+          return answer();
+        }
+        // React Native asks the modal that listened last first. After a
+        // screen came back, that is not always the one on top.
+        if (!latest.current.isVisible || !isTopLayer(layer)) {
           return false;
         }
-        if (layer) {
-          // React Native asks the modal that listened last first. After a
-          // screen came back, that is not always the one on top.
-          if (!isTopLayer(layer)) {
-            return false;
+        for (const inside of [...host.backInside].reverse()) {
+          if (inside()) {
+            return true;
           }
-          // The window of a native modal takes the press whatever the modal
-          // does with it. So does the layer on top: the press is not for
-          // what is under it.
-          handler?.();
-          return true;
         }
-        if (!handler) {
-          return false;
-        }
-        handler();
+        // The window of a native modal takes the press whatever the modal
+        // does with it. So does the layer on top: the press is not for
+        // what is under it.
+        latest.current.onBackButtonPress?.();
         return true;
       }
     );
     return () => {
       if (layer) {
         shownLayers.delete(layer);
+      } else {
+        for (let above = parentHost; above; above = above.parent) {
+          above.backInside.delete(answer);
+        }
       }
       subscription.remove();
     };
-  }, [listensToBack, layered]);
+  }, [listensToBack, layered, parentHost, host]);
 
   // Native code watches the touches on the content from before a swipe
   // starts: it cannot join a touch that is already down.
