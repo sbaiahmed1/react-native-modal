@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** Keeps the JS thread busy for a while, without a pause. */
 export const block = (ms: number) => {
@@ -40,11 +40,25 @@ export const useBenchmark = <Id extends string>(
   setOpen: (id: Id | null) => void
 ) => {
   const [result, setResult] = useState('');
+  // The timers that have not run yet, and what stops the frame counter of
+  // each benchmark that is running.
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const counters = useRef<(() => void)[]>([]);
+  const later = (callback: () => void, ms: number) => {
+    const timer = setTimeout(() => {
+      timers.current = timers.current.filter((other) => other !== timer);
+      callback();
+    }, ms);
+    timers.current.push(timer);
+  };
 
   const run = (id: Id) => {
     const gaps: number[] = [];
     let last = performance.now();
     let running = true;
+    counters.current.push(() => {
+      running = false;
+    });
     const tick = () => {
       const now = performance.now();
       gaps.push(now - last);
@@ -56,10 +70,10 @@ export const useBenchmark = <Id extends string>(
     requestAnimationFrame(tick);
     setResult((previous) => previous || 'Running');
     for (let cycle = 0; cycle < CYCLES; cycle++) {
-      setTimeout(() => setOpen(id), cycle * PERIOD);
-      setTimeout(() => setOpen(null), cycle * PERIOD + PERIOD / 2);
+      later(() => setOpen(id), cycle * PERIOD);
+      later(() => setOpen(null), cycle * PERIOD + PERIOD / 2);
     }
-    setTimeout(() => {
+    later(() => {
       running = false;
       const total = gaps.reduce((sum, gap) => sum + gap, 0);
       const sorted = [...gaps].sort((a, b) => a - b);
@@ -76,10 +90,28 @@ export const useBenchmark = <Id extends string>(
     }, CYCLES * PERIOD);
   };
 
-  const runAll = (ids: readonly Id[]) => {
-    setResult('');
-    ids.forEach((id, index) => setTimeout(() => run(id), index * SLOT));
+  /**
+   * Stops the benchmarks that are queued or running, and closes the demo
+   * that one of them left open. Without this, a benchmark goes on opening
+   * its modal after the page has gone under another one.
+   */
+  const cancel = () => {
+    if (timers.current.length === 0) {
+      return;
+    }
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    counters.current.forEach((stop) => stop());
+    counters.current = [];
+    setOpen(null);
+    setResult((previous) => (previous === 'Running' ? '' : previous));
   };
 
-  return { result, run, runAll };
+  const runAll = (ids: readonly Id[]) => {
+    cancel();
+    setResult('');
+    ids.forEach((id, index) => later(() => run(id), index * SLOT));
+  };
+
+  return { result, run, runAll, cancel };
 };

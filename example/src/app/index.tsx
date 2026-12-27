@@ -179,8 +179,12 @@ export default function Main() {
               id="integrations"
               note="react-native-screens and react-native-gesture-handler"
               // The page with a native stack and gestures. This one stays
-              // under it in the stack, and keeps its place.
-              onPress={() => router.push('/navigation')}
+              // under it in the stack, and keeps its place. A benchmark
+              // that is still running would open its modals from under it.
+              onPress={() => {
+                benchmark.cancel();
+                router.push('/navigation');
+              }}
               title="Navigation and gestures"
             />
           </Section>
