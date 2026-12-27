@@ -113,7 +113,9 @@ const isTestedVersion = () => {
 };
 
 // An app built from an older version of the library has the module without
-// the view, and without the method that tells.
+// the view, and without the method that tells. On iOS, this call is also
+// what tells React Native about the view: it has to come before a modal is
+// shown in a layer.
 const hasLayerView = (native: Spec) => {
   try {
     return typeof native.hasLayer === 'function' && native.hasLayer() === true;

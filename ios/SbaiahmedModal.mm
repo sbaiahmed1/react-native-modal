@@ -1,6 +1,9 @@
 #import "SbaiahmedModal.h"
 
+#import "SbaiahmedModalLayerView.h"
+
 #import <React/RCTBridgeModule.h>
+#import <React/RCTComponentViewFactory.h>
 #import <React/RCTConstants.h>
 #import <React/RCTEventDispatcherProtocol.h>
 #import <React/RCTInvalidating.h>
@@ -1135,8 +1138,20 @@ struct SbaiahmedTrack {
 
 // The app has SbaiahmedModalLayerView: it is built from the same sources as
 // this module.
+//
+// React Native learns about the view here. The other way is a line in
+// package.json, which puts the view in a table that React Native generates
+// for the app. An app on an older version of React Native does not link
+// this code, and its build still reads that line: the table then names a
+// class the app does not have, and the app stops when it starts. This
+// method only exists where the class does, and JavaScript calls it before
+// it shows a modal in a layer.
 - (NSNumber *)hasLayer
 {
+  static dispatch_once_t registered;
+  dispatch_once(&registered, ^{
+    [RCTComponentViewFactory.currentComponentViewFactory registerComponentViewClass:SbaiahmedModalLayerView.class];
+  });
   return @YES;
 }
 

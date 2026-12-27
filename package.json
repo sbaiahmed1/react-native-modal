@@ -195,11 +195,6 @@
     "jsSrcsDir": "src",
     "android": {
       "javaPackageName": "com.sbaiahmed1.modal"
-    },
-    "ios": {
-      "componentProvider": {
-        "SbaiahmedModalLayer": "SbaiahmedModalLayerView"
-      }
     }
   },
   "swiftpmConfig": {
