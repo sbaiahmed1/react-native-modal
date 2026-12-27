@@ -753,6 +753,8 @@ export function ReactNativeModal(props: ModalProps) {
   // Whether the native modal is on screen, and what to run once it is.
   const presented = useRef(false);
   const whenPresented = useRef<(() => void) | null>(null);
+  // When the entrance began to wait for the native modal to be on screen.
+  const waitingSince = useRef<number | null>(null);
 
   // Native code says that the layer is on screen, and how large the area
   // that it covers is. The first time, this is what `onShow` is for a
@@ -789,12 +791,14 @@ export function ReactNativeModal(props: ModalProps) {
     }
 
     if (phase === 'visible') {
+      waitingSince.current = null;
       if (changed) {
         latest.current.onModalShow?.();
       }
       return;
     }
     if (phase === 'hidden') {
+      waitingSince.current = null;
       presented.current = false;
       plays.current = null;
       // The next opening starts from nothing: native code has forgotten the
@@ -924,6 +928,21 @@ export function ReactNativeModal(props: ModalProps) {
       latest.current.coverScreen &&
       Platform.OS !== 'web' &&
       !presented.current;
+    // The wait has one deadline. This effect can run again while the
+    // entrance waits, when the check of native code comes back for one:
+    // what is left of the wait goes on, and it does not start over.
+    if (!waits) {
+      waitingSince.current = null;
+    } else if (waitingSince.current === null) {
+      waitingSince.current = Date.now();
+    }
+    const waitLeft =
+      waitingSince.current === null
+        ? 0
+        : Math.max(
+            0,
+            PRESENTATION_TIMEOUT - (Date.now() - waitingSince.current)
+          );
 
     // Native code plays the whole of an opening, or none of it: it only
     // knows where the content is if it put it there.
@@ -992,7 +1011,7 @@ export function ReactNativeModal(props: ModalProps) {
           frames: sampleEasing(easing.current, duration),
           backdropDuration,
           backdropFrames: sampleEasing(DEFAULT_EASING, backdropDuration),
-          wait: waits ? PRESENTATION_TIMEOUT : null,
+          wait: waits ? waitLeft : null,
           program: played ? encodeProgram(played) : null,
           backdropTag: posed
             ? (findNodeHandle(backdropView.current) ?? null)
@@ -1048,13 +1067,11 @@ export function ReactNativeModal(props: ModalProps) {
             settle();
           }
         },
-        Math.max(duration, backdropDuration) +
-          (waits ? PRESENTATION_TIMEOUT : 0) +
-          NATIVE_PLAY_GRACE
+        Math.max(duration, backdropDuration) + waitLeft + NATIVE_PLAY_GRACE
       );
     } else if (waits) {
       whenPresented.current = start;
-      timeout = setTimeout(start, PRESENTATION_TIMEOUT);
+      timeout = setTimeout(start, waitLeft);
     } else {
       start();
     }

@@ -741,6 +741,19 @@ describe('native entrance and exit', () => {
     expect(calls).toEqual(['willShow', 'show']);
   });
 
+  it('does not start the wait over when the check comes back', async () => {
+    const { driver, play } = fakeDriver();
+    setNativeDriver(driver);
+    await render(<Modal isVisible>{content}</Modal>);
+    // The native modal is not on screen yet, and the check of native code
+    // comes back late: 100 of the 150 ms of the wait are gone.
+    await advance(100);
+    await answerProbe();
+    expect(play).toHaveBeenCalledTimes(1);
+    // Native code waits for what is left, not for 150 ms more.
+    expect(play.mock.calls[0]![1]).toMatchObject({ from: 0, to: 1, wait: 50 });
+  });
+
   it('keeps a first entrance in JavaScript once it has begun there', async () => {
     const { driver, play } = fakeDriver();
     setNativeDriver(driver);
