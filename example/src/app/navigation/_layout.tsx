@@ -4,6 +4,12 @@ import { Stack } from 'expo-router';
 
 import { SettingsProvider, exitButton, stackOptions } from '../../Integrations';
 
+// A link that opens one of the other screens directly still has the first
+// screen of this stack under it.
+export const unstable_settings = {
+  anchor: 'index',
+};
+
 // The native stack of the page "Navigation and gestures": a screen that is
 // pushed, a native modal screen and a native form sheet.
 export default function NavigationLayout() {

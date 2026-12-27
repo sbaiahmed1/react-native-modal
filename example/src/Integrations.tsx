@@ -28,10 +28,25 @@ import { Button, Row, Section, SwitchRow, colors, styles as ui } from './ui';
 
 // The screens of the page, as Expo Router names them.
 const ROUTES = {
+  demos: '/',
+  home: '/navigation',
   pushed: '/navigation/pushed',
   modalScreen: '/navigation/modal-screen',
   formSheet: '/navigation/form-sheet',
 } as const;
+
+// Goes back one screen. A screen that a link opened directly can have
+// nothing under it: it is then replaced by the screen it would go back to.
+const goBack = (
+  router: ReturnType<typeof useRouter>,
+  fallback: (typeof ROUTES)['demos' | 'home']
+) => {
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.replace(fallback);
+  }
+};
 
 // The native code of the library is only in a development build.
 const hasNativeCode = NativeModules.SbaiahmedModal != null;
@@ -373,7 +388,7 @@ function OtherScreen({
       />
       <Button
         label="Go back"
-        onPress={() => router.back()}
+        onPress={() => goBack(router, ROUTES.home)}
         quiet
         testID={`${name}-back`}
       />
@@ -430,7 +445,7 @@ function ExitButton() {
     <Pressable
       accessibilityRole="button"
       hitSlop={12}
-      onPress={() => router.back()}
+      onPress={() => goBack(router, ROUTES.demos)}
       testID="nav-exit"
     >
       <Text style={styles.exit}>Demos</Text>
