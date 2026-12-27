@@ -18,12 +18,12 @@ import {
   ANIMATION_NAMES,
   setNativeEngine,
 } from '@sbaiahmed1/react-native-modal';
+import { useRouter } from 'expo-router';
 
-import { BENCHMARKED, Demos, REEL, SECTIONS } from './Demos';
-import { Integrations } from './Integrations';
-import type { DemoId, PlaygroundSettings } from './Demos';
-import { useBenchmark, useBusyThread } from './benchmark';
-import { Button, Chips, Row, Section, SwitchRow, colors } from './ui';
+import { BENCHMARKED, Demos, REEL, SECTIONS } from '../Demos';
+import type { DemoId, PlaygroundSettings } from '../Demos';
+import { useBenchmark, useBusyThread } from '../benchmark';
+import { Button, Chips, Row, Section, SwitchRow, colors } from '../ui';
 
 // The native code of the library is only in a development build. In Expo Go
 // and on the web the modal animates and swipes in JavaScript.
@@ -55,7 +55,8 @@ function LifecycleLog({ ref }: { ref: Ref<LifecycleLogHandle> }) {
   );
 }
 
-export default function App() {
+export default function Main() {
+  const router = useRouter();
   const [open, setOpen] = useState<DemoId | null>(null);
   const [slow, setSlow] = useState(false);
   const [benchmarking, setBenchmarking] = useState(false);
@@ -63,8 +64,6 @@ export default function App() {
   const [native, setNative] = useState(hasNativeCode);
   const [freeze, setFreeze] = useState(false);
   const [stackable, setStackable] = useState(false);
-  // The page with a native stack and gestures, shown in place of this one.
-  const [integrations, setIntegrations] = useState(false);
   const [playground, setPlayground] = useState<PlaygroundSettings>({
     animationIn: 'bounceInUp',
     animationOut: 'zoomOutDown',
@@ -97,12 +96,9 @@ export default function App() {
     [benchmarking]
   );
 
-  const leaveIntegrations = useCallback(() => setIntegrations(false), []);
-
   return (
     <View style={styles.root}>
-      {/* The page stays mounted under the other one, to keep its place. */}
-      <View style={[styles.screen, integrations && styles.hidden]}>
+      <View style={styles.screen}>
         <ScrollView contentContainerStyle={styles.content}>
           <Text accessibilityRole="header" style={styles.heading}>
             react-native-modal
@@ -182,7 +178,9 @@ export default function App() {
               first
               id="integrations"
               note="react-native-screens and react-native-gesture-handler"
-              onPress={() => setIntegrations(true)}
+              // The page with a native stack and gestures. This one stays
+              // under it in the stack, and keeps its place.
+              onPress={() => router.push('/navigation')}
               title="Navigation and gestures"
             />
           </Section>
@@ -285,7 +283,6 @@ export default function App() {
           slow={slow}
         />
       </View>
-      {integrations ? <Integrations onExit={leaveIntegrations} /> : null}
     </View>
   );
 }
@@ -297,9 +294,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  hidden: {
-    display: 'none',
   },
   content: {
     paddingHorizontal: 16,

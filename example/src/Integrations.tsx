@@ -1,10 +1,10 @@
 // The modal next to two libraries that most apps have: the native stack of
-// react-native-screens, through React Navigation, and
-// react-native-gesture-handler.
-import { createContext, use, useCallback, useMemo, useState } from 'react';
+// react-native-screens, through Expo Router, and
+// react-native-gesture-handler. The routes of the page are in
+// src/app/navigation: this file has what they show.
+import { createContext, use, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-  BackHandler,
   NativeModules,
   Platform,
   Pressable,
@@ -21,27 +21,17 @@ import {
   usePanGesture,
   useTapGesture,
 } from 'react-native-gesture-handler';
-import {
-  NavigationContainer,
-  useFocusEffect,
-  useNavigation,
-} from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Modal from '@sbaiahmed1/react-native-modal';
+import { useRouter } from 'expo-router';
 
 import { Button, Row, Section, SwitchRow, colors, styles as ui } from './ui';
 
-type Routes = {
-  Home: undefined;
-  Pushed: undefined;
-  ModalScreen: undefined;
-  FormSheet: undefined;
-};
-
-type Navigation = NativeStackNavigationProp<Routes>;
-
-const Stack = createNativeStackNavigator<Routes>();
+// The screens of the page, as Expo Router names them.
+const ROUTES = {
+  pushed: '/navigation/pushed',
+  modalScreen: '/navigation/modal-screen',
+  formSheet: '/navigation/form-sheet',
+} as const;
 
 // The native code of the library is only in a development build.
 const hasNativeCode = NativeModules.SbaiahmedModal != null;
@@ -58,12 +48,28 @@ type Settings = {
 const SettingsContext = createContext<{
   settings: Settings;
   toggle: (name: keyof Settings) => void;
-  onExit: () => void;
 }>({
   settings: { stackable: true, gestureRoot: true, swipe: false },
   toggle: () => {},
-  onExit: () => {},
 });
+
+/** Holds the settings of the page for every screen of it. */
+export function SettingsProvider({ children }: { children: ReactNode }) {
+  const [settings, setSettings] = useState<Settings>({
+    stackable: true,
+    gestureRoot: true,
+    swipe: false,
+  });
+  const context = useMemo(
+    () => ({
+      settings,
+      toggle: (name: keyof Settings) =>
+        setSettings((value) => ({ ...value, [name]: !value[name] })),
+    }),
+    [settings]
+  );
+  return <SettingsContext value={context}>{children}</SettingsContext>;
+}
 
 const KNOB = 56;
 const KNOB_MARGIN = 4;
@@ -205,38 +211,21 @@ function ScreenModal({
   );
 }
 
-function HomeScreen() {
-  const navigation = useNavigation<Navigation>();
-  const { settings, toggle, onExit } = use(SettingsContext);
+export function HomeScreen() {
+  const router = useRouter();
+  const { settings, toggle } = use(SettingsContext);
   const [first, setFirst] = useState(false);
   const [second, setSecond] = useState(false);
-
-  // The Android back button leaves this page, not the app.
-  useFocusEffect(
-    useCallback(() => {
-      if (Platform.OS !== 'android') {
-        return;
-      }
-      const subscription = BackHandler.addEventListener(
-        'hardwareBackPress',
-        () => {
-          onExit();
-          return true;
-        }
-      );
-      return () => subscription.remove();
-    }, [onExit])
-  );
 
   const open = (id: string) => {
     if (id === 'nav-modal') {
       setFirst(true);
     } else if (id === 'nav-push') {
-      navigation.navigate('Pushed');
+      router.push(ROUTES.pushed);
     } else if (id === 'nav-modal-screen') {
-      navigation.navigate('ModalScreen');
+      router.push(ROUTES.modalScreen);
     } else {
-      navigation.navigate('FormSheet');
+      router.push(ROUTES.formSheet);
     }
   };
 
@@ -326,7 +315,7 @@ function HomeScreen() {
         />
         <Button
           label="Push a screen"
-          onPress={() => navigation.navigate('Pushed')}
+          onPress={() => router.push(ROUTES.pushed)}
           quiet
           testID="home-push"
         />
@@ -334,14 +323,14 @@ function HomeScreen() {
           label="Close, and push a screen"
           onPress={() => {
             setFirst(false);
-            navigation.navigate('Pushed');
+            router.push(ROUTES.pushed);
           }}
           quiet
           testID="home-close-push"
         />
         <Button
           label="Open a modal screen"
-          onPress={() => navigation.navigate('ModalScreen')}
+          onPress={() => router.push(ROUTES.modalScreen)}
           quiet
           testID="home-modal-screen"
         />
@@ -356,31 +345,52 @@ function HomeScreen() {
   );
 }
 
-/** A screen of the stack that only has a modal of its own. */
-function OtherScreen({ name, note }: { name: string; note: string }) {
-  const navigation = useNavigation<Navigation>();
+/**
+ * A screen of the stack that only has a modal of its own. With `sheet`, it
+ * is as tall as what it shows: a form sheet gives its content no height to
+ * fill, so a view that fills its parent would have none.
+ */
+function OtherScreen({
+  name,
+  note,
+  sheet = false,
+}: {
+  name: string;
+  note: string;
+  sheet?: boolean;
+}) {
+  const router = useRouter();
   const [visible, setVisible] = useState(false);
+  const body = (
+    <>
+      <Text style={styles.intro} testID={`${name}-note`}>
+        {note}
+      </Text>
+      <Button
+        label="Open the modal of this screen"
+        onPress={() => setVisible(true)}
+        testID={`${name}-open`}
+      />
+      <Button
+        label="Go back"
+        onPress={() => router.back()}
+        quiet
+        testID={`${name}-back`}
+      />
+    </>
+  );
   return (
-    <View style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        contentInsetAdjustmentBehavior="automatic"
-      >
-        <Text style={styles.intro} testID={`${name}-note`}>
-          {note}
-        </Text>
-        <Button
-          label="Open the modal of this screen"
-          onPress={() => setVisible(true)}
-          testID={`${name}-open`}
-        />
-        <Button
-          label="Go back"
-          onPress={() => navigation.goBack()}
-          quiet
-          testID={`${name}-back`}
-        />
-      </ScrollView>
+    <View style={sheet ? styles.sheetScreen : styles.screen}>
+      {sheet ? (
+        <View style={styles.content}>{body}</View>
+      ) : (
+        <ScrollView
+          contentContainerStyle={styles.content}
+          contentInsetAdjustmentBehavior="automatic"
+        >
+          {body}
+        </ScrollView>
+      )}
       <ScreenModal
         isVisible={visible}
         name={name}
@@ -391,34 +401,36 @@ function OtherScreen({ name, note }: { name: string; note: string }) {
   );
 }
 
-const PushedScreen = () => (
+export const PushedScreen = () => (
   <OtherScreen
     name="pushed"
     note="A stackable modal belongs to its screen. A modal that is open when its screen leaves goes with it, and it is back when the screen is."
   />
 );
 
-const ModalScreen = () => (
+export const ModalScreen = () => (
   <OtherScreen
     name="modal-screen"
     note="This screen is a native modal. A stackable modal opens over it."
   />
 );
 
-const FormSheetScreen = () => (
+export const FormSheetScreen = () => (
   <OtherScreen
+    sheet
     name="form"
     note="This screen is a native form sheet. A stackable modal opens over it."
   />
 );
 
+// Goes back to the page of the demos, which is under this one in the stack.
 function ExitButton() {
-  const { onExit } = use(SettingsContext);
+  const router = useRouter();
   return (
     <Pressable
       accessibilityRole="button"
       hitSlop={12}
-      onPress={onExit}
+      onPress={() => router.back()}
       testID="nav-exit"
     >
       <Text style={styles.exit}>Demos</Text>
@@ -426,70 +438,21 @@ function ExitButton() {
   );
 }
 
-const exitButton = () => <ExitButton />;
+/** The options of the native stack of the page, for its layout. */
+export const stackOptions = {
+  contentStyle: { backgroundColor: colors.background },
+  headerTintColor: colors.accent,
+  headerTitleStyle: { color: colors.text },
+};
 
-export function Integrations({ onExit }: { onExit: () => void }) {
-  const [settings, setSettings] = useState<Settings>({
-    stackable: true,
-    gestureRoot: true,
-    swipe: false,
-  });
-  const context = useMemo(
-    () => ({
-      settings,
-      toggle: (name: keyof Settings) =>
-        setSettings((value) => ({ ...value, [name]: !value[name] })),
-      onExit,
-    }),
-    [settings, onExit]
-  );
-  return (
-    <SettingsContext value={context}>
-      <GestureHandlerRootView style={styles.root}>
-        <NavigationContainer>
-          <Stack.Navigator
-            screenOptions={{
-              contentStyle: { backgroundColor: colors.background },
-              headerTintColor: colors.accent,
-              headerTitleStyle: { color: colors.text },
-            }}
-          >
-            <Stack.Screen
-              component={HomeScreen}
-              name="Home"
-              options={{
-                title: 'Navigation and gestures',
-                headerLeft: exitButton,
-              }}
-            />
-            <Stack.Screen
-              component={PushedScreen}
-              name="Pushed"
-              options={{ title: 'Pushed screen' }}
-            />
-            <Stack.Screen
-              component={ModalScreen}
-              name="ModalScreen"
-              options={{ title: 'Modal screen', presentation: 'modal' }}
-            />
-            <Stack.Screen
-              component={FormSheetScreen}
-              name="FormSheet"
-              options={{ title: 'Form sheet', presentation: 'formSheet' }}
-            />
-          </Stack.Navigator>
-        </NavigationContainer>
-      </GestureHandlerRootView>
-    </SettingsContext>
-  );
-}
+export const exitButton = () => <ExitButton />;
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
   screen: {
     flex: 1,
+    backgroundColor: colors.background,
+  },
+  sheetScreen: {
     backgroundColor: colors.background,
   },
   content: {
