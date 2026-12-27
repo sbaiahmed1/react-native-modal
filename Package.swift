@@ -9,6 +9,10 @@ let package = Package(
   products: [
     .library(name: "SbaiahmedModal", targets: ["SbaiahmedModal"]),
   ],
+  // React Native reads this package through a link that it makes in the app,
+  // at build/generated/autolinking/libs/SbaiahmedModal. Swift resolves the two
+  // paths from that link, not from node_modules: they are build/xcframeworks
+  // and build/generated/ios of the app.
   dependencies: [
     .package(name: "ReactNative", path: "../../../../xcframeworks"),
     .package(name: "React-GeneratedCode", path: "../../../ios"),
