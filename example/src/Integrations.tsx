@@ -509,9 +509,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
     marginBottom: 12,
   },
-  // The root view of gesture handler takes the size of the card.
+  // The root view of gesture handler takes the size of the card. `flex: 0`
+  // says so on a device, but a browser reads it as "no height", and the card
+  // then starts at the middle of the window and runs off its bottom.
   gestureRoot: {
-    flex: 0,
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 'auto',
   },
   gestures: {
     gap: 10,
