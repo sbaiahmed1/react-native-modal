@@ -14,7 +14,7 @@ export type NativeDriver = {
   /**
    * Whether native code may place the content itself. It sets the opacity
    * and the transform of a view the way React Native's own animations do,
-   * which is only known to work on the version it was tested on.
+   * which is only known to work on the versions it was tested on.
    */
   readonly poses: boolean;
   /**
@@ -101,11 +101,13 @@ const RESULTS: PlayResult[] = [
   'unwritten',
 ];
 
-// The minor version of React Native that the native code was tested on. The
-// placing of the content uses the path that React Native's own animations
-// write through. The layer of a modal uses the way React Native reads
-// touches and measures views. Both change between versions.
-const TESTED_MINOR = 88;
+// The minor versions of React Native that the native code was run on, from
+// the first one in which every app is on the New Architecture. The placing
+// of the content uses the path that React Native's own animations write
+// through. The layer of a modal uses the way React Native reads touches and
+// measures views. Both change between versions.
+const OLDEST_TESTED_MINOR = 82;
+const NEWEST_TESTED_MINOR = 88;
 
 const isTestedVersion = () => {
   const version = (
@@ -113,7 +115,13 @@ const isTestedVersion = () => {
       reactNativeVersion?: { major?: number; minor?: number };
     }
   )?.reactNativeVersion;
-  return version?.major === 0 && version.minor === TESTED_MINOR;
+  const minor = version?.minor;
+  return (
+    version?.major === 0 &&
+    minor != null &&
+    minor >= OLDEST_TESTED_MINOR &&
+    minor <= NEWEST_TESTED_MINOR
+  );
 };
 
 // An app built from an older version of the library has the module without

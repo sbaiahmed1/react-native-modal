@@ -51,9 +51,10 @@ npm install @sbaiahmed1/react-native-modal
 
 Requirements:
 
-- React Native 0.81 or later. The library is tested on React Native 0.88.
-- Its native code needs React Native 0.88 or later. On React Native 0.81 to
-  0.87, the modal runs without it.
+- React Native 0.81 or later.
+- Its native code needs React Native 0.82 or later, where every app uses the
+  New Architecture. It is tested on React Native 0.82 to 0.88. On React
+  Native 0.81, the modal runs without it.
 - iOS, Android and web.
 - It works in Expo Go and on the web, where it runs without its native code.
 
@@ -240,7 +241,8 @@ number of layers can be shown at once, and the last one to open is on top:
 Set `stackable` on every modal that can be on screen with another one. You
 can then also close one modal and open another in the same update.
 
-`stackable` needs the native code of the library, on React Native 0.88.
+`stackable` needs the native code of the library, on React Native 0.82 to
+0.88.
 Rebuild your app after you install or update the library. The prop does
 nothing, and the modal is shown as before, in Expo Go, on the web, in an app
 that was built before the update, on another version of React Native, after
@@ -359,14 +361,14 @@ The animations, the props and the callbacks stay the same. Two things differ:
   main thread is busy.
 
 Rebuild your iOS and Android apps after you install or update the library.
-An app on React Native 0.88 or later then has the native code. Native code
-places the content itself on React Native 0.88, the version it is tested on.
-On a later version, React Native's `Animated` places it.
+An app on React Native 0.82 or later then has the native code. Native code
+places the content itself on React Native 0.82 to 0.88, the versions it is
+tested on. On a later version, React Native's `Animated` places it.
 
 Without the native code, the modal works as it did before it had any:
 `Animated` plays the entrance and the exit, and JavaScript follows a swipe.
-That is the case on React Native 0.81 to 0.87, in Expo Go, on the web, and in
-an app that was built before the update.
+That is the case on React Native 0.81, in Expo Go, on the web, and in an app
+that was built before the update.
 
 To turn the native code off:
 

@@ -683,7 +683,7 @@ describe('stackable', () => {
     expect(screen.getByText('second')).toBeTruthy();
   });
 
-  it('needs the version of React Native that the native code is tested on', () => {
+  it('needs a version of React Native that the native code is tested on', () => {
     const modules = NativeModules as { SbaiahmedModal?: unknown };
     const constants = Platform.constants;
     const version = jest.spyOn(Platform, 'constants', 'get');
@@ -702,13 +702,17 @@ describe('stackable', () => {
       return hasLayer();
     };
     const native = { hasLayer: () => true };
-    expect(withApp(native, 88)).toBe(true);
-    // Native code also places the content itself there, and only there.
-    expect(getNativeDriver()?.poses).toBe(true);
-    expect(withApp(native, 89)).toBe(false);
-    expect(getNativeDriver()?.poses).toBe(false);
-    expect(withApp(native, 87)).toBe(false);
-    expect(getNativeDriver()?.poses).toBe(false);
+    // From 0.82, the first version in which every app is on the New
+    // Architecture, to 0.88. Native code also places the content itself
+    // there, and only there.
+    for (const minor of [82, 85, 88]) {
+      expect(withApp(native, minor)).toBe(true);
+      expect(getNativeDriver()?.poses).toBe(true);
+    }
+    for (const minor of [81, 89]) {
+      expect(withApp(native, minor)).toBe(false);
+      expect(getNativeDriver()?.poses).toBe(false);
+    }
     // An app built before the library had the view.
     expect(withApp({}, 88)).toBe(false);
     expect(withApp(undefined, 88)).toBe(false);
