@@ -228,6 +228,7 @@ export const setNativeDriver = (next: NativeDriver | null | undefined) => {
   probing = false;
   unwritten = false;
   probe?.removeAllListeners();
+  verifiedListeners.clear();
 };
 
 /** The native code to use, if the app has it and it works. */
@@ -239,6 +240,27 @@ export const getNativeDriver = () => {
 };
 
 export const isNativeVerified = () => verified;
+
+// What to call once the check says that native code works.
+const verifiedListeners = new Set<() => void>();
+
+/**
+ * Whether the check of native code is on its way: it has not said yet that
+ * native code works, and it still can.
+ */
+export const isNativeProbing = () =>
+  probing && !verified && getNativeDriver() !== null;
+
+/**
+ * Calls `listener` once, when the check says that native code works.
+ * Returns the function that stops waiting for it.
+ */
+export const whenNativeVerified = (listener: () => void) => {
+  verifiedListeners.add(listener);
+  return () => {
+    verifiedListeners.delete(listener);
+  };
+};
 
 /**
  * Whether a modal can be shown in a layer over the app: the app has the
@@ -280,6 +302,9 @@ const probeValue = () => {
       // React Native only tells the UI thread that nobody listens any more
       // with the next thing it sends there.
       flushNative();
+      const waiting = [...verifiedListeners];
+      verifiedListeners.clear();
+      waiting.forEach((listener) => listener());
     });
   }
   return probe;

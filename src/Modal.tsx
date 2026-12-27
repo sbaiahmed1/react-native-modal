@@ -45,12 +45,14 @@ import {
   flushNative,
   getNativeDriver,
   hasLayer,
+  isNativeProbing,
   isNativeVerified,
   probeNativeSwipe,
   reportUndelivered,
   reportUnwritten,
   syncValue,
   verifyNative,
+  whenNativeVerified,
 } from './native';
 import type { NativeDriver } from './native';
 import { encodeProgram, poseStyle, sameProgram, toProgram } from './pose';
@@ -720,6 +722,9 @@ export function ReactNativeModal(props: ModalProps) {
     // Whether native code played it, and knows when it began to move.
     native: false,
   });
+  // Counts up when the check of native code comes back while an entrance
+  // waits for it: the effect that starts the entrance then runs again.
+  const [verifiedSince, setVerifiedSince] = useState(0);
   // Whether this opening is shown in a layer. The owner can take
   // `stackable` away while the modal is shown: it stays in its layer until
   // it is hidden, and the layer is then what says that it is gone.
@@ -814,6 +819,8 @@ export function ReactNativeModal(props: ModalProps) {
     let animation: Animated.CompositeAnimation | null = null;
     let timeout: ReturnType<typeof setTimeout> | null = null;
     let watchdog: ReturnType<typeof setTimeout> | null = null;
+    // Set while the entrance waits to know whether native code works.
+    let stopWaitingForCheck: (() => void) | null = null;
 
     // The end of the entrance or of the exit. After an exit, the values of
     // a swipe go back to rest here, while the content is still there. When
@@ -861,6 +868,11 @@ export function ReactNativeModal(props: ModalProps) {
       if (cancelled || animation) {
         return;
       }
+      // JavaScript plays this opening, whatever the check says later.
+      if (plays.current === null) {
+        plays.current = 'javascript';
+      }
+      stopWaitingForCheck?.();
       whenPresented.current = null;
       if (timeout) {
         clearTimeout(timeout);
@@ -902,11 +914,27 @@ export function ReactNativeModal(props: ModalProps) {
     // Native code plays the whole of an opening, or none of it: it only
     // knows where the content is if it put it there.
     const tag = timelineTag.current;
-    if (plays.current === null) {
+    // The modal checks once per app that native code works. A modal that is
+    // shown from the start can open before the check comes back. While its
+    // entrance waits for the modal to be on screen, the choice waits too:
+    // if the check comes back first, native code plays the entrance. The
+    // entrance never waits for the check.
+    const undecided =
+      plays.current === null &&
+      nativeTimeline !== null &&
+      tag != null &&
+      waits &&
+      isNativeProbing();
+    if (plays.current === null && !undecided) {
       plays.current =
         nativeTimeline && tag != null && isNativeVerified()
           ? 'native'
           : 'javascript';
+    }
+    if (undecided) {
+      stopWaitingForCheck = whenNativeVerified(() =>
+        setVerifiedSince((count) => count + 1)
+      );
     }
     const timeline =
       plays.current === 'native' && tag != null ? nativeTimeline : null;
@@ -1019,6 +1047,7 @@ export function ReactNativeModal(props: ModalProps) {
     return () => {
       cancelled = true;
       whenPresented.current = null;
+      stopWaitingForCheck?.();
       if (timeout) {
         clearTimeout(timeout);
       }
@@ -1042,6 +1071,7 @@ export function ReactNativeModal(props: ModalProps) {
     pan,
     swipeDim,
     contentHost,
+    verifiedSince,
   ]);
 
   // While the modal is shown, a change of the owner's style, or of the size

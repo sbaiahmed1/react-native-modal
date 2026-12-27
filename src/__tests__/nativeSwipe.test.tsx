@@ -685,6 +685,54 @@ describe('native entrance and exit', () => {
     expect(calls).toEqual(['willShow', 'show']);
   });
 
+  it('lets native code play a first entrance that has not begun yet', async () => {
+    const { driver, play, ends } = fakeDriver();
+    setNativeDriver(driver);
+    const { calls, props } = lifecycle();
+    // The modal is shown from the start of the app. The entrance waits for
+    // the native modal to be on screen, and the check of native code is on
+    // its way.
+    await render(
+      <Modal isVisible {...props}>
+        {content}
+      </Modal>
+    );
+    expect(play).not.toHaveBeenCalled();
+
+    // The check comes back before the entrance has begun.
+    await answerProbe();
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(play.mock.calls[0]![1]).toMatchObject({
+      from: 0,
+      to: 1,
+      duration: 300,
+      wait: 150,
+    });
+    await advance(SETTLE);
+    expect(native.startAnimatingNode).not.toHaveBeenCalled();
+    expect(calls).toEqual(['willShow']);
+    await act(async () => ends[0]!('finished'));
+    expect(calls).toEqual(['willShow', 'show']);
+  });
+
+  it('keeps a first entrance in JavaScript once it has begun there', async () => {
+    const { driver, play } = fakeDriver();
+    setNativeDriver(driver);
+    const { calls, props } = lifecycle();
+    await render(
+      <Modal isVisible {...props}>
+        {content}
+      </Modal>
+    );
+    // The native modal never says that it is on screen: the entrance
+    // begins by itself, in JavaScript.
+    await advance(160);
+    await answerProbe();
+    await advance(SETTLE);
+    expect(play).not.toHaveBeenCalled();
+    expect(calls).toEqual(['willShow', 'show']);
+  });
+
   it('lets native code play the entrance and the exit', async () => {
     const { driver, play, ends, elapsed } = fakeDriver();
     setNativeDriver(driver);
