@@ -527,6 +527,32 @@ describe('native swipe', () => {
     expect(calls).toEqual(['begin', 'end']);
   });
 
+  it('takes the swipe back when a second finger comes and goes between two moves', async () => {
+    const { driver, calls } = fakeDriver({ left: { offset: 80, shown: 0.9 } });
+    setNativeDriver(driver);
+    await show();
+    await verify();
+    calls.length = 0;
+
+    const finger = touch({ x: 100, y: 200 });
+    await finger.down();
+    await finger.move({ x: 100, y: 250 });
+    const [offset] = attached();
+    // Native code stops following when a second finger lands. No move tells
+    // JavaScript about that finger: it is gone before the next one.
+    await finger.add();
+    expect(calls).toEqual(['begin', 'end']);
+    // JavaScript takes the content where native code left it.
+    expect(valuesSetOn(offset!.tag)).toEqual([50, 80]);
+    await finger.lift();
+    // One finger again, and JavaScript moves the content.
+    await finger.move({ x: 100, y: 300 });
+    expect(valuesSetOn(offset!.tag)).toEqual([50, 80, 100]);
+    await finger.move({ x: 100, y: 320 });
+    expect(valuesSetOn(offset!.tag)).toEqual([50, 80, 100, 120]);
+    expect(calls).toEqual(['begin', 'end']);
+  });
+
   it('puts the values of a swipe back while the content is still there', async () => {
     const { driver } = fakeDriver({ left: { offset: 180, shown: 0.8 } });
     setNativeDriver(driver);

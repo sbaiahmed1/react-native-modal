@@ -1429,6 +1429,15 @@ export function ReactNativeModal(props: ModalProps) {
         endNativeSwipe(activeNativeSwipe);
         asked = false;
       },
+      onPanResponderStart: (_event, gestureState) => {
+        // Native code follows one finger only, and stops by itself when a
+        // second one lands. That finger can be gone before the next move,
+        // which then sees one finger again: this is the only place that
+        // learns of it. JavaScript moves the content from here on.
+        if (gestureState.numberActiveTouches !== 1) {
+          endNativeSwipe(activeNativeSwipe);
+        }
+      },
       onMoveShouldSetPanResponder: (event, gestureState) => {
         const options = latest.current;
         if (!options.swipeDirection || options.phase !== 'visible') {

@@ -117,6 +117,26 @@ export const touch = (start: Point, startTime = 1000) => {
       });
       return responder;
     },
+    /** Another finger lands, and nothing moves. */
+    async add() {
+      await act(async () => {
+        fingers += 1;
+        time += 16;
+        if (responder) {
+          handlers().onResponderStart?.(event());
+        }
+      });
+    },
+    /** One finger is lifted, and nothing moves. The others stay down. */
+    async lift() {
+      await act(async () => {
+        fingers -= 1;
+        time += 16;
+        if (responder) {
+          handlers().onResponderEnd?.(event());
+        }
+      });
+    },
     async up() {
       await act(async () => {
         time += 16;
