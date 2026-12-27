@@ -12,8 +12,11 @@
 #import <mutex>
 #import <vector>
 
-static NSString *const kEventName = @"onSbaiahmedModalSwipe";
-static NSString *const kProgressEventName = @"onSbaiahmedModalProgress";
+// The names React Native gives events on the native side, as on Android.
+// JavaScript attaches to "onSbaiahmedModalSwipe" and
+// "onSbaiahmedModalProgress": Animated matches both forms.
+static NSString *const kEventName = @"topSbaiahmedModalSwipe";
+static NSString *const kProgressEventName = @"topSbaiahmedModalProgress";
 
 // React Native samples an easing 60 times a second.
 static const double kFrameMs = 1000.0 / 60.0;
