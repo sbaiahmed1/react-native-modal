@@ -56,9 +56,10 @@ export const useBenchmark = <Id extends string>(
     const gaps: number[] = [];
     let last = performance.now();
     let running = true;
-    counters.current.push(() => {
+    const stop = () => {
       running = false;
-    });
+    };
+    counters.current.push(stop);
     const tick = () => {
       const now = performance.now();
       gaps.push(now - last);
@@ -74,7 +75,8 @@ export const useBenchmark = <Id extends string>(
       later(() => setOpen(null), cycle * PERIOD + PERIOD / 2);
     }
     later(() => {
-      running = false;
+      stop();
+      counters.current = counters.current.filter((other) => other !== stop);
       const total = gaps.reduce((sum, gap) => sum + gap, 0);
       const sorted = [...gaps].sort((a, b) => a - b);
       const frame = sorted[Math.floor(sorted.length / 2)] ?? 0;
@@ -96,13 +98,13 @@ export const useBenchmark = <Id extends string>(
    * its modal after the page has gone under another one.
    */
   const cancel = () => {
+    counters.current.forEach((stop) => stop());
+    counters.current = [];
     if (timers.current.length === 0) {
       return;
     }
     timers.current.forEach(clearTimeout);
     timers.current = [];
-    counters.current.forEach((stop) => stop());
-    counters.current = [];
     setOpen(null);
     setResult((previous) => (previous === 'Running' ? '' : previous));
   };
