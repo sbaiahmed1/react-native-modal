@@ -15,6 +15,12 @@ export const contentProps: PropRow[] = [
     default: 'true',
     description: 'Renders the modal above the whole app. With `false`, the modal renders in place and fills its parent.',
   },
+  {
+    name: 'stackable',
+    type: 'boolean',
+    default: 'false',
+    description: 'Shows the modal in a layer over the app, so that several modals can be shown at once. It needs the native code of the library.',
+  },
   { name: 'avoidKeyboard', type: 'boolean', default: 'false', description: 'Moves the content out of the way of the keyboard.' },
   {
     name: 'testID',

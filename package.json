@@ -19,6 +19,7 @@
     "ios",
     "cpp",
     "*.podspec",
+    "Package.swift",
     "react-native.config.js",
     "!ios/build",
     "!android/build",
@@ -98,7 +99,7 @@
   },
   "peerDependencies": {
     "react": ">=18.0.0",
-    "react-native": ">=0.74.0"
+    "react-native": ">=0.81.0"
   },
   "workspaces": [
     "example"
@@ -187,6 +188,17 @@
       "eslint"
     ],
     "version": "0.64.0"
+  },
+  "codegenConfig": {
+    "name": "SbaiahmedModalSpec",
+    "type": "all",
+    "jsSrcsDir": "src",
+    "android": {
+      "javaPackageName": "com.sbaiahmed1.modal"
+    }
+  },
+  "swiftpmConfig": {
+    "name": "SbaiahmedModal"
   },
   "sideEffects": false
 }

@@ -5,13 +5,14 @@ group: Get started
 order: 1
 ---
 
-`@sbaiahmed1/react-native-modal` is an animated modal for React Native. It has no native code, so there is nothing to link or rebuild.
+`@sbaiahmed1/react-native-modal` is an animated modal for React Native. It has native code for iOS and Android, so rebuild your iOS and Android apps after you install it. Expo Go and the web need no build.
 
 ## Requirements
 
-- React Native 0.74 or later. The library is tested on React Native 0.88.
+- React Native 0.81 or later.
+- The native code needs React Native 0.82 or later, where every app uses the New Architecture. It is tested on React Native 0.82 to 0.88. On React Native 0.81, the modal runs without it.
 - iOS, Android and the web.
-- Expo Go works, because the library is written in JavaScript only.
+- Expo Go and the web work: the modal runs without its native code there.
 
 ## Install the package
 
