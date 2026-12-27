@@ -106,8 +106,14 @@ const lifecycle = () => {
   return { calls, props };
 };
 
+const realRequestAnimationFrame = global.requestAnimationFrame;
+
 beforeEach(() => {
   jest.useFakeTimers();
+  // Animated asks for one frame at a time. The fake timers then give each
+  // frame its 16 ms, as the other tests of the modal do.
+  global.requestAnimationFrame = (callback) =>
+    setTimeout(() => callback(Date.now()), 16) as unknown as number;
   jest.clearAllMocks();
 });
 
@@ -116,6 +122,7 @@ afterEach(() => {
   setNativeEngine(true);
   // Also what a test that failed did not put back.
   jest.restoreAllMocks();
+  global.requestAnimationFrame = realRequestAnimationFrame;
   jest.useRealTimers();
 });
 
