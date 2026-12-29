@@ -94,11 +94,33 @@ Our pre-commit hooks verify that your commit message matches this format when co
 
 We use [release-it](https://github.com/release-it/release-it) to make it easier to publish new versions. It handles common tasks like bumping version based on semver, creating tags and releases etc.
 
-To publish new versions, run the following:
+To publish a new version, run the following on `main` or on a branch named `release/<name>`:
 
 ```sh
 yarn release
 ```
+
+The command stops on any other branch. It runs the linter, the type check and the tests, and stops if one of them fails. It then asks for the version and releases it:
+
+1. It makes the release commit and its tag, and pushes both.
+2. It publishes the package to npm.
+3. It creates the GitHub release.
+
+To release from a release branch:
+
+1. Create the branch from `main` and push it:
+
+   ```sh
+   git switch -c release/1.1.0
+   git push -u origin release/1.1.0
+   ```
+
+   CI runs on every push to a `release/` branch, and on every pull request into one.
+
+2. Wait for CI to pass, then run `yarn release` on the branch.
+3. Open a pull request from the branch into `main`, and merge it with a merge commit. Until then, the release commit and the new version number are only on the release branch.
+
+   Don't squash or rebase that pull request. The next release reads the last version from the tags in the history of the branch it runs on. A squash or a rebase leaves the tag out of the history of `main`, and the next release from `main` then starts from the version before.
 
 
 ### Scripts
