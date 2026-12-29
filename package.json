@@ -155,7 +155,18 @@
   "release-it": {
     "git": {
       "commitMessage": "chore: release ${version}",
-      "tagName": "v${version}"
+      "tagName": "v${version}",
+      "requireBranch": [
+        "main",
+        "release/**"
+      ]
+    },
+    "hooks": {
+      "after:init": [
+        "yarn lint",
+        "yarn typecheck",
+        "yarn test"
+      ]
     },
     "npm": {
       "publish": true
